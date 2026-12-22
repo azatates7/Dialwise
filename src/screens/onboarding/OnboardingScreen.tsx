@@ -47,7 +47,7 @@ export function OnboardingScreen({ onRequest, onSkip }: Props) {
             styles.primary,
             { backgroundColor: colors.accent, opacity: pressed || busy ? 0.7 : 1 },
           ]}>
-          <Text style={styles.primaryText}>{t('onboarding.action')}</Text>
+          <Text style={[styles.primaryText, { color: colors.onAccent }]}>{t('onboarding.action')}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={onSkip} style={styles.secondary}>
           <Text style={[styles.secondaryText, { color: colors.accent }]}>{t('onboarding.later')}</Text>
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 16, lineHeight: 22 },
   actions: { paddingBottom: 24, gap: 8 },
   primary: { borderRadius: 28, paddingVertical: 16, alignItems: 'center' },
-  primaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  primaryText: { fontSize: 16, fontWeight: '600' },
   secondary: { paddingVertical: 14, alignItems: 'center' },
   secondaryText: { fontSize: 16 },
 });

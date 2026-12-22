@@ -13,5 +13,22 @@
   "onboarding.body": "To make and receive calls, {appName} needs to be your default phone app. You can change this later in system settings.",
   "onboarding.action": "Set as default",
   "onboarding.later": "Not now",
-  "onboarding.denied": "{appName} was not set as the default phone app. Calls will open in your current phone app."
+  "onboarding.denied": "{appName} was not set as the default phone app. Calls will open in your current phone app.",
+  "incall.unknown": "Unknown",
+  "incall.incoming": "Incoming call",
+  "incall.dialing": "Calling…",
+  "incall.onHold": "On hold",
+  "incall.ended": "Call ended",
+  "incall.ending": "Ending call…",
+  "incall.selectSim": "Choose a SIM for this call",
+  "incall.otherCall": "Other call: {number}",
+  "incall.speaker": "Speaker",
+  "incall.mute": "Mute",
+  "incall.keypad": "Keypad",
+  "incall.hideKeypad": "Hide",
+  "incall.hold": "Hold",
+  "incall.bluetooth": "Bluetooth",
+  "incall.answer": "Answer",
+  "incall.decline": "Decline",
+  "incall.end": "End call"
 }

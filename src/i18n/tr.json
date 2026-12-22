@@ -13,5 +13,22 @@
   "onboarding.body": "Arama yapmak ve gelen aramaları almak için {appName} varsayılan telefon uygulaman olmalı. Bunu daha sonra sistem ayarlarından değiştirebilirsin.",
   "onboarding.action": "Varsayılan yap",
   "onboarding.later": "Şimdi değil",
-  "onboarding.denied": "{appName} varsayılan telefon uygulaması yapılmadı. Aramalar mevcut telefon uygulamanda açılacak."
+  "onboarding.denied": "{appName} varsayılan telefon uygulaması yapılmadı. Aramalar mevcut telefon uygulamanda açılacak.",
+  "incall.unknown": "Bilinmeyen",
+  "incall.incoming": "Gelen arama",
+  "incall.dialing": "Aranıyor…",
+  "incall.onHold": "Beklemede",
+  "incall.ended": "Arama sona erdi",
+  "incall.ending": "Arama sonlandırılıyor…",
+  "incall.selectSim": "Bu arama için SIM seç",
+  "incall.otherCall": "Diğer arama: {number}",
+  "incall.speaker": "Hoparlör",
+  "incall.mute": "Sessiz",
+  "incall.keypad": "Tuş takımı",
+  "incall.hideKeypad": "Gizle",
+  "incall.hold": "Beklet",
+  "incall.bluetooth": "Bluetooth",
+  "incall.answer": "Cevapla",
+  "incall.decline": "Reddet",
+  "incall.end": "Aramayı bitir"
 }
