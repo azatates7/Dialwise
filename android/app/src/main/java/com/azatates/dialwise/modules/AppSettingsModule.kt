@@ -1,0 +1,25 @@
+package com.azatates.dialwise.modules
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.azatates.dialwise.specs.NativeAppSettingsSpec
+import com.facebook.react.bridge.ReactApplicationContext
+
+class AppSettingsModule(reactContext: ReactApplicationContext) : NativeAppSettingsSpec(reactContext) {
+
+    private val prefs = prefs(reactContext)
+
+    override fun getString(key: String): String? = prefs.getString(key, null)
+
+    override fun setString(key: String, value: String) = prefs.edit().putString(key, value).apply()
+
+    companion object {
+        const val NAME = NativeAppSettingsSpec.NAME
+
+        /** src/store/settings.ts tüm ayarları bu anahtarda JSON olarak tutar. */
+        const val KEY_SETTINGS = "settings"
+
+        fun prefs(context: Context): SharedPreferences =
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    }
+}

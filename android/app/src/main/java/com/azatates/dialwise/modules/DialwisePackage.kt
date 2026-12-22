@@ -13,11 +13,22 @@ class DialwisePackage : BaseReactPackage() {
         when (name) {
             DialerRoleModule.NAME -> DialerRoleModule(reactContext)
             CallControlModule.NAME -> CallControlModule(reactContext)
+            CallLogModule.NAME -> CallLogModule(reactContext)
+            ContactsModule.NAME -> ContactsModule(reactContext)
+            AppSettingsModule.NAME -> AppSettingsModule(reactContext)
+            RecordingsModule.NAME -> RecordingsModule(reactContext)
             else -> null
         }
 
     override fun getReactModuleInfoProvider(): ReactModuleInfoProvider = ReactModuleInfoProvider {
-        listOf(DialerRoleModule.NAME, CallControlModule.NAME).associateWith { name ->
+        listOf(
+            DialerRoleModule.NAME,
+            CallControlModule.NAME,
+            CallLogModule.NAME,
+            ContactsModule.NAME,
+            AppSettingsModule.NAME,
+            RecordingsModule.NAME,
+        ).associateWith { name ->
             ReactModuleInfo(
                 name,
                 name,

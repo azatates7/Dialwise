@@ -9,6 +9,8 @@ import { TurboModuleRegistry } from 'react-native';
 export type CallInfo = {
   id: string;
   number: string;
+  /** Rehberdeki ad. Kayıtlı değilse boş. */
+  name: string;
   state: string;
   direction: string;
   /** Görüşmenin bağlandığı an (epoch ms). Bağlanmadıysa 0. */
@@ -41,6 +43,11 @@ export interface Spec extends TurboModule {
   setAudioRoute(route: string): void;
   playDtmf(callId: string, digit: string): void;
   stopDtmf(callId: string): void;
+  /** Tuş takımı dokunma sesi. Telefon sessiz veya titreşimdeyken çalmaz. */
+  playKeyTone(digit: string): void;
+  isEmergencyNumber(number: string): boolean;
+  /** SIM ülkesine göre biçimlendirir; biçimlendirilemezse numarayı olduğu gibi döner. */
+  formatNumber(number: string): string;
   getActiveCalls(): ReadonlyArray<CallInfo>;
   getAudioState(): AudioState;
   getPhoneAccounts(): Promise<ReadonlyArray<PhoneAccount>>;

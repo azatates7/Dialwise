@@ -72,7 +72,7 @@ object CallNotificationHelper {
         post(context, builder)
     }
 
-    fun showOngoing(context: Context, call: CallInfo) {
+    fun showOngoing(context: Context, call: CallInfo, recording: Boolean) {
         val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -86,6 +86,7 @@ object CallNotificationHelper {
                     broadcast(context, CallActionReceiver.ACTION_HANG_UP, call.id, REQUEST_HANG_UP),
                 ),
             )
+        if (recording) builder.setContentText(context.getString(R.string.recording_indicator))
         if (call.connectTime > 0) {
             builder.setUsesChronometer(true).setWhen(call.connectTime).setShowWhen(true)
         }
@@ -110,10 +111,9 @@ object CallNotificationHelper {
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
     }
 
-    // Kişi adı Faz 3'te rehberden gelecek; şimdilik numara gösteriliyor.
     private fun caller(context: Context, call: CallInfo): Person =
         Person.Builder()
-            .setName(call.number.ifEmpty { context.getString(R.string.unknown_caller) })
+            .setName(call.name.ifEmpty { call.number }.ifEmpty { context.getString(R.string.unknown_caller) })
             .setImportant(true)
             .build()
 

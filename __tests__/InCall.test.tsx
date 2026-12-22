@@ -1,15 +1,19 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
+import { PermissionsAndroid } from 'react-native';
 import { InCallRoot } from '../src/app/InCallRoot';
 import type { CallInfo } from '../src/native/CallControl';
 import { fallbackRoute, formatTimer, pickCalls, statusKey } from '../src/screens/incall/callState';
 import NativeCallControl from '../src/specs/NativeCallControl';
+import NativeRecordings from '../src/specs/NativeRecordings';
 
 const native = jest.mocked(NativeCallControl);
+const recordings = jest.mocked(NativeRecordings);
 
 const call = (over: Partial<CallInfo> = {}): CallInfo => ({
   id: 'call-1',
   number: '+905550000000',
+  name: '',
   state: 'active',
   direction: 'incoming',
   connectTime: Date.now(),
@@ -101,6 +105,39 @@ describe('InCall ekranı', () => {
     expect(native.hangup).toHaveBeenCalledWith('call-1');
     await press('Hide');
     expect(button('Mute')).toBeTruthy();
+  });
+
+  it('kayıt mikrofon izniyle başlar, izin yoksa başlamaz', async () => {
+    const granted = jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
+    const { DENIED } = PermissionsAndroid.RESULTS;
+    jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue({
+      'android.permission.RECORD_AUDIO': DENIED,
+    } as Awaited<ReturnType<typeof PermissionsAndroid.requestMultiple>>);
+    await render([call()]);
+    await press('Record');
+    expect(recordings.startManual).not.toHaveBeenCalled();
+    granted.mockResolvedValue(true);
+    await press('Record');
+    expect(recordings.startManual).toHaveBeenCalledWith('call-1');
+  });
+
+  it('kayıt sürerken gösterge görünür ve buton kaydı durdurur', async () => {
+    recordings.getRecordingCallId.mockReturnValue('call-1');
+    await render([call()]);
+    expect(tree.root.findAll(n => n.props.accessibilityLabel === 'Recording').length).toBeGreaterThan(0);
+    await press('Record');
+    expect(recordings.stopManual).toHaveBeenCalledWith('call-1');
+    recordings.getRecordingCallId.mockReturnValue(null);
+  });
+
+  it('başka arama kaydedilirken ve bağlanmadan önce kayıt butonu kapalıdır', async () => {
+    await render([call({ state: 'dialing', connectTime: 0 })]);
+    expect(button('Record').props.disabled).toBe(true);
+    await act(async () => tree.unmount());
+    recordings.getRecordingCallId.mockReturnValue('call-9');
+    await render([call()]);
+    expect(button('Record').props.disabled).toBe(true);
+    recordings.getRecordingCallId.mockReturnValue(null);
   });
 
   it('SIM seçimi bekleyen aramada seçilen SIM iletilir', async () => {

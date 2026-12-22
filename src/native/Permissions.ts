@@ -1,17 +1,54 @@
-import { PermissionsAndroid, Permission, Platform } from 'react-native';
+import { Linking, PermissionsAndroid, Permission, Platform } from 'react-native';
 
 /**
  * Telefon uygulaması için gereken çalışma zamanı izinleri.
- * Mikrofon (RECORD_AUDIO) burada istenmez: kayıt ilk kez açıldığında istenecek (AGENTS.md Bölüm 5).
+ * Mikrofon (RECORD_AUDIO) burada istenmez: kayıt ilk kez açıldığında istenir (requestMicrophonePermission).
  */
 export async function requestCallPermissions(): Promise<boolean> {
   const permissions: Permission[] = [
     PermissionsAndroid.PERMISSIONS.CALL_PHONE,
     PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
+    PermissionsAndroid.PERMISSIONS.READ_CALL_LOG,
+    PermissionsAndroid.PERMISSIONS.READ_CONTACTS,
   ];
   if (Platform.OS === 'android' && Platform.Version >= 33) {
     permissions.push(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
   }
   const result = await PermissionsAndroid.requestMultiple(permissions);
   return Object.values(result).every(r => r === PermissionsAndroid.RESULTS.GRANTED);
+}
+
+export function hasCallLogPermission(): Promise<boolean> {
+  return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_CALL_LOG);
+}
+
+export function hasContactsPermission(): Promise<boolean> {
+  return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_CONTACTS);
+}
+
+/** İzinleri ister. İlki asıl gereken izindir; sistem onu artık sormuyorsa uygulama ayarlarını açar. */
+async function requestOrOpenSettings(permissions: Permission[]): Promise<void> {
+  const result = await PermissionsAndroid.requestMultiple(permissions);
+  if (result[permissions[0]] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+    await Linking.openSettings();
+  }
+}
+
+/** Arama geçmişi ve satırlardaki adlar için rehber izni. */
+export function requestCallLogPermission(): Promise<void> {
+  const { READ_CALL_LOG, READ_CONTACTS } = PermissionsAndroid.PERMISSIONS;
+  return requestOrOpenSettings([READ_CALL_LOG, READ_CONTACTS]);
+}
+
+export function requestContactsPermission(): Promise<void> {
+  return requestOrOpenSettings([PermissionsAndroid.PERMISSIONS.READ_CONTACTS]);
+}
+
+/** Kayıt için mikrofon izni. İzin varsa hemen, yoksa kullanıcı verirse true. */
+export async function requestMicrophonePermission(): Promise<boolean> {
+  const { RECORD_AUDIO } = PermissionsAndroid.PERMISSIONS;
+  if (!(await PermissionsAndroid.check(RECORD_AUDIO))) {
+    await requestOrOpenSettings([RECORD_AUDIO]);
+  }
+  return PermissionsAndroid.check(RECORD_AUDIO);
 }

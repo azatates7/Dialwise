@@ -7,12 +7,18 @@ import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.PhoneAccountHandle
 import android.telecom.VideoProfile
+import android.util.Log
+import com.azatates.dialwise.contacts.ContactLookup
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
 
 /** JS'e gönderilen çağrı bilgisi. */
 data class CallInfo(
     val id: String,
     val number: String,
+    /** Rehberdeki ad. Kayıtlı değilse veya henüz bulunmadıysa boş. */
+    val name: String,
     val state: String,
     val direction: String,
     val connectTime: Long,
@@ -44,6 +50,12 @@ object CallManager {
     private val callbacks = HashMap<String, Call.Callback>()
     private var nextId = 1
 
+    private class NameLookup(val number: String, val name: String)
+
+    /** Çağrı id'si → aranan numara ve bulunan ad. Yalnızca ana thread'de yazılır. */
+    private val names = ConcurrentHashMap<String, NameLookup>()
+    private val lookupExecutor = Executors.newSingleThreadExecutor()
+
     /** Bağlı InCallService. Mute ve ses yönlendirme için gerekli. */
     var service: PhoneInCallService? = null
         internal set
@@ -71,6 +83,8 @@ object CallManager {
             }
 
             override fun onDetailsChanged(call: Call, details: Call.Details) {
+                // Numara bazı aramalarda çağrı eklendikten sonra geliyor.
+                resolveName(id, call)
                 val info = toInfo(id, call)
                 listeners.forEach { it.onCallStateChanged(info) }
             }
@@ -79,6 +93,7 @@ object CallManager {
         call.registerCallback(callback, mainHandler)
         val info = toInfo(id, call)
         listeners.forEach { it.onCallAdded(info) }
+        resolveName(id, call)
     }
 
     @Synchronized
@@ -86,6 +101,7 @@ object CallManager {
         val id = idOf(call) ?: return
         callbacks.remove(id)?.let { call.unregisterCallback(it) }
         calls.remove(id)
+        names.remove(id)
         listeners.forEach { it.onCallRemoved(id) }
     }
 
@@ -99,6 +115,9 @@ object CallManager {
 
     @Synchronized
     fun activeCalls(): List<CallInfo> = calls.map { (id, call) -> toInfo(id, call) }
+
+    /** Aramanın yapıldığı SIM hesabı. */
+    fun accountId(id: String): String? = calls[id]?.details?.accountHandle?.id
 
     fun answer(id: String) {
         calls[id]?.answer(VideoProfile.STATE_AUDIO_ONLY)
@@ -155,6 +174,31 @@ object CallManager {
 
     // ---- yardımcılar ----
 
+    /** Adı arka planda arar; bulunursa çağrı bilgisi güncellenmiş gibi yayınlanır. Hata aramayı etkilemez. */
+    private fun resolveName(id: String, call: Call) {
+        val number = numberOf(call)
+        val context = service?.applicationContext
+        if (context == null || number.isEmpty() || names[id]?.number == number) return
+        names[id] = NameLookup(number, "")
+        lookupExecutor.execute {
+            val name = try {
+                ContactLookup.find(context, number)?.name.orEmpty()
+            } catch (e: Exception) {
+                Log.w("CallManager", "Contact lookup failed", e)
+                ""
+            }
+            if (name.isEmpty()) return@execute
+            mainHandler.post {
+                if (calls[id] !== call) return@post
+                names[id] = NameLookup(number, name)
+                val info = toInfo(id, call)
+                listeners.forEach { it.onCallStateChanged(info) }
+            }
+        }
+    }
+
+    private fun numberOf(call: Call): String = call.details.handle?.schemeSpecificPart.orEmpty()
+
     private fun idOf(call: Call): String? = calls.entries.firstOrNull { it.value == call }?.key
 
     @Suppress("DEPRECATION")
@@ -165,7 +209,8 @@ object CallManager {
         val details = call.details
         return CallInfo(
             id = id,
-            number = details.handle?.schemeSpecificPart.orEmpty(),
+            number = numberOf(call),
+            name = names[id]?.name.orEmpty(),
             state = stateName(stateOf(call)),
             direction = when (details.callDirection) {
                 Call.Details.DIRECTION_INCOMING -> "incoming"

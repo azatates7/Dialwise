@@ -16,6 +16,8 @@ export const CallControl = {
   setAudioRoute: (route: AudioRoute) => NativeCallControl.setAudioRoute(route),
   playDtmf: (callId: string, digit: string) => NativeCallControl.playDtmf(callId, digit),
   stopDtmf: (callId: string) => NativeCallControl.stopDtmf(callId),
+  playKeyTone: (digit: string) => NativeCallControl.playKeyTone(digit),
+  isEmergencyNumber: (number: string) => NativeCallControl.isEmergencyNumber(number),
   getActiveCalls: (): CallInfo[] => [...NativeCallControl.getActiveCalls()],
   getAudioState: (): AudioState => NativeCallControl.getAudioState(),
   getPhoneAccounts: async (): Promise<PhoneAccount[]> => [...(await NativeCallControl.getPhoneAccounts())],
@@ -25,3 +27,22 @@ export const CallControl = {
   onCallRemoved: (handler: (callId: string) => void) => NativeCallControl.onCallRemoved(handler),
   onAudioStateChanged: (handler: (audio: AudioState) => void) => NativeCallControl.onAudioStateChanged(handler),
 };
+
+// Listeler kaydırılırken aynı numaralar tekrar tekrar biçimlendirilmesin.
+const formatted = new Map<string, string>();
+
+/** Numarayı SIM ülkesine göre gösterim için biçimlendirir. Arama yaparken ham numara kullanılır. */
+export function formatPhone(number: string): string {
+  if (!number) {
+    return '';
+  }
+  let result = formatted.get(number);
+  if (result === undefined) {
+    if (formatted.size >= 1000) {
+      formatted.clear();
+    }
+    result = NativeCallControl.formatNumber(number);
+    formatted.set(number, result);
+  }
+  return result;
+}

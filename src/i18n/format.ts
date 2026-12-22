@@ -89,6 +89,15 @@ export function formatTime(date: Date, lang: Lang): string {
   return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
 }
 
+/** Dosya boyutu: TR "1,5 MB", EN "1.5 MB". */
+export function formatBytes(bytes: number, lang: Lang): string {
+  const mb = bytes / (1024 * 1024);
+  const [value, unit] = mb >= 1024 ? [mb / 1024, 'GB'] : mb >= 1 ? [mb, 'MB'] : [bytes / 1024, 'KB'];
+  const digits = unit === 'KB' ? 0 : 1;
+  const format = new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: digits });
+  return `${format.format(value)} ${unit}`;
+}
+
 function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }

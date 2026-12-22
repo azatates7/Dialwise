@@ -3,4 +3,14 @@
     <string name="channel_incoming_calls">Incoming calls</string>
     <string name="channel_ongoing_calls">Ongoing calls</string>
     <string name="unknown_caller">Unknown</string>
+    <string name="channel_recording">Call recording</string>
+    <string name="channel_recording_alerts">Recording alerts</string>
+    <string name="recording_call">Recording call</string>
+    <string name="recording_indicator">● Recording</string>
+    <string name="recording_failed_title">Call not recorded</string>
+    <string name="recording_failed_text">The microphone couldn\'t be used for recording. Your call is not affected.</string>
+    <string name="recording_silenced_title">The recording has no sound</string>
+    <string name="recording_silenced_text">Android blocked the microphone for recording during this call.</string>
+    <string name="recording_permission_title">Microphone access needed</string>
+    <string name="recording_permission_text">Calls can\'t be recorded until you allow microphone access.</string>
 </resources>

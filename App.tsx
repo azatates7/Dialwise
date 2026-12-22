@@ -1,38 +1,48 @@
 import React, { useEffect, useState } from 'react';
-import { StatusBar, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { I18nProvider, TKey, useI18n } from './src/i18n';
-import { navigationTheme, useTheme } from './src/theme';
+import type { RootStackParamList, TabParamList } from './src/app/navigation';
+import { SimPickerHost } from './src/components/SimPicker';
 import { useDefaultDialer } from './src/hooks/UseDefaultDialer';
-import { OnboardingScreen } from './src/screens/onboarding/OnboardingScreen';
-import { DevCallPanel } from './src/screens/dev/DevCallPanel';
+import { I18nProvider, useI18n } from './src/i18n';
 import { requestCallPermissions } from './src/native/Permissions';
-
-type TabParamList = {
-  Keypad: undefined;
-  Recents: undefined;
-  Contacts: undefined;
-};
+import { CallDetailScreen } from './src/screens/callDetail/CallDetailScreen';
+import { ContactDetailScreen } from './src/screens/contactDetail/ContactDetailScreen';
+import { ContactsScreen } from './src/screens/contacts/ContactsScreen';
+import { KeypadScreen } from './src/screens/keypad/KeypadScreen';
+import { OnboardingScreen } from './src/screens/onboarding/OnboardingScreen';
+import { RecentsScreen } from './src/screens/recents/RecentsScreen';
+import { RecordsScreen } from './src/screens/records/RecordsScreen';
+import { AutoRecordContactsScreen } from './src/screens/settings/AutoRecordContactsScreen';
+import { SettingsScreen } from './src/screens/settings/SettingsScreen';
+import { navigationTheme, useTheme } from './src/theme';
 
 const Tab = createBottomTabNavigator<TabParamList>();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
-// Geçici ekran: Faz 1'in sonraki adımlarında gerçek ekranlarla değişecek.
-function Placeholder({ labelKey }: { labelKey: TKey }) {
+function Tabs() {
   const { colors } = useTheme();
   const { t } = useI18n();
   return (
-    <View style={[styles.center, { backgroundColor: colors.background }]}>
-      <Text style={{ color: colors.textSecondary }}>{t(labelKey)}</Text>
-    </View>
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        // Kişilerde arama yaparken sekmeler klavyenin üstüne çıkmasın.
+        tabBarHideOnKeyboard: true,
+        tabBarIconStyle: { display: 'none' },
+        tabBarLabelStyle: { fontSize: 14 },
+        tabBarActiveTintColor: colors.textPrimary,
+        tabBarInactiveTintColor: colors.textSecondary,
+      }}>
+      <Tab.Screen name="Keypad" component={KeypadScreen} options={{ title: t('tabs.keypad') }} />
+      <Tab.Screen name="Recents" component={RecentsScreen} options={{ title: t('tabs.recents') }} />
+      <Tab.Screen name="Contacts" component={ContactsScreen} options={{ title: t('tabs.contacts') }} />
+    </Tab.Navigator>
   );
 }
-
-// GEÇİCİ: geliştirme derlemesinde Keypad sekmesi native çağrı katmanını test eden paneli gösterir.
-const KeypadScreen = () => (__DEV__ ? <DevCallPanel /> : <Placeholder labelKey="tabs.keypad" />);
-const RecentsScreen = () => <Placeholder labelKey="tabs.recents" />;
-const ContactsScreen = () => <Placeholder labelKey="tabs.contacts" />;
 
 function Root() {
   const { dark, colors } = useTheme();
@@ -63,19 +73,23 @@ function Root() {
   return (
     <NavigationContainer theme={navigationTheme(dark, colors)}>
       {statusBar}
-      <Tab.Navigator
-        screenOptions={{
-          tabBarIconStyle: { display: 'none' },
-          tabBarLabelStyle: { fontSize: 14 },
-          tabBarActiveTintColor: colors.textPrimary,
-          tabBarInactiveTintColor: colors.textSecondary,
-          headerTitleStyle: { fontSize: 28, fontWeight: '600' },
-          headerShadowVisible: false,
-        }}>
-        <Tab.Screen name="Keypad" component={KeypadScreen} options={{ title: t('tabs.keypad') }} />
-        <Tab.Screen name="Recents" component={RecentsScreen} options={{ title: t('tabs.recents') }} />
-        <Tab.Screen name="Contacts" component={ContactsScreen} options={{ title: t('tabs.contacts') }} />
-      </Tab.Navigator>
+      <Stack.Navigator screenOptions={{ headerShadowVisible: false }}>
+        <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
+        <Stack.Screen name="CallDetail" component={CallDetailScreen} options={{ title: t('call.details') }} />
+        <Stack.Screen name="ContactDetail" component={ContactDetailScreen} options={{ title: '' }} />
+        <Stack.Screen
+          name="Records"
+          component={RecordsScreen}
+          options={({ route }) => ({ title: route.params?.title ?? t('menu.records') })}
+        />
+        <Stack.Screen
+          name="AutoRecordContacts"
+          component={AutoRecordContactsScreen}
+          options={{ title: t('settings.recordContacts') }}
+        />
+        <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t('menu.settings') }} />
+      </Stack.Navigator>
+      <SimPickerHost />
     </NavigationContainer>
   );
 }
@@ -89,7 +103,3 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-});

@@ -3,13 +3,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
 import { useActiveCalls } from '../../hooks/UseActiveCalls';
+import { useRecordingCall } from '../../hooks/UseRecordingCall';
 import { useI18n } from '../../i18n';
-import { AudioState, CallControl, CallInfo, PhoneAccount } from '../../native/CallControl';
+import { AudioState, CallControl, CallInfo, formatPhone, PhoneAccount } from '../../native/CallControl';
+import { requestMicrophonePermission } from '../../native/Permissions';
+import { Recordings } from '../../native/Recordings';
 import { useTheme } from '../../theme';
 import { DtmfPad } from './DtmfPad';
 import { fallbackRoute, formatTimer, isEnding, pickCalls, statusKey } from './callState';
 
-/** Görüşme ekranı (InCallActivity). Kayıt butonu Faz 4'te eklenecek. */
+/** Görüşme ekranı (InCallActivity). */
 export function InCallScreen() {
   const { colors } = useTheme();
   const { calls, audio } = useActiveCalls();
@@ -28,10 +31,10 @@ function CallView({ call, other, audio }: { call: CallInfo; other?: CallInfo; au
   const { t } = useI18n();
   const [padOpen, setPadOpen] = useState(false);
   const [digits, setDigits] = useState('');
+  const recordingId = useRecordingCall();
   const status = statusKey(call);
 
-  // Kişi adı Faz 3'te rehberden gelecek; şimdilik numara gösteriliyor.
-  const nameOf = (c: CallInfo) => c.number || t('incall.unknown');
+  const nameOf = (c: CallInfo) => c.name || formatPhone(c.number) || t('incall.unknown');
 
   return (
     <>
@@ -44,10 +47,18 @@ function CallView({ call, other, audio }: { call: CallInfo; other?: CallInfo; au
         <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
           {nameOf(call)}
         </Text>
+        {call.name !== '' && (
+          <Text style={[styles.other, { color: colors.textSecondary }]}>{formatPhone(call.number)}</Text>
+        )}
         {status ? (
           <Text style={[styles.status, { color: colors.textSecondary }]}>{t(status)}</Text>
         ) : (
           <CallTimer connectTime={call.connectTime} />
+        )}
+        {recordingId !== null && (
+          <Text style={[styles.recording, { color: colors.callRed }]} accessibilityLabel={t('incall.recording')}>
+            ● REC
+          </Text>
         )}
         {padOpen && (
           <Text style={[styles.digits, { color: colors.textPrimary }]} numberOfLines={1} ellipsizeMode="head">
@@ -78,7 +89,7 @@ function CallView({ call, other, audio }: { call: CallInfo; other?: CallInfo; au
             </>
           ) : (
             <>
-              <CallControls call={call} audio={audio} onOpenPad={() => setPadOpen(true)} />
+              <CallControls call={call} audio={audio} recordingId={recordingId} onOpenPad={() => setPadOpen(true)} />
               <EndButton call={call} />
             </>
           )}
@@ -120,12 +131,24 @@ function SpeakerButton({ call, audio }: AudioProps) {
   );
 }
 
-function CallControls({ call, audio, onOpenPad }: AudioProps & { onOpenPad: () => void }) {
+/** Kaydı açar veya kapatır. Hata olursa native taraf bildirim gösterir; arama etkilenmez. */
+async function toggleRecording(callId: string, recording: boolean) {
+  if (recording) {
+    Recordings.stop(callId);
+  } else if (await requestMicrophonePermission()) {
+    await Recordings.start(callId);
+  }
+}
+
+type CallControlsProps = AudioProps & { recordingId: string | null; onOpenPad: () => void };
+
+function CallControls({ call, audio, recordingId, onOpenPad }: CallControlsProps) {
   const { colors } = useTheme();
   const { t } = useI18n();
   const ending = isEnding(call);
   const held = call.state === 'holding';
   const connected = call.state === 'active' || held;
+  const recording = recordingId === call.id;
 
   return (
     <View style={[styles.controls, { backgroundColor: colors.surface }]}>
@@ -150,6 +173,14 @@ function CallControls({ call, audio, onOpenPad }: AudioProps & { onOpenPad: () =
         selected={held}
         disabled={!connected || !call.canHold}
         onPress={() => CallControl.hold(call.id, !held)}
+      />
+      <ControlButton
+        icon="ic_record"
+        label={t('incall.record')}
+        selected={recording}
+        // Aynı anda tek kayıt yapılır: diğer arama kaydediliyorsa bu buton kapalıdır.
+        disabled={!connected || (recordingId !== null && !recording)}
+        onPress={() => toggleRecording(call.id, recording).catch(() => undefined)}
       />
       {audio.supportedRoutes.includes('bluetooth') && (
         <ControlButton
@@ -299,6 +330,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 34, fontWeight: '600' },
   status: { fontSize: 18 },
   timer: { fontVariant: ['tabular-nums'] },
+  recording: { fontSize: 14, fontWeight: '600' },
   digits: { fontSize: 28, marginTop: 8 },
   bottom: { gap: 16, paddingBottom: 32 },
   controls: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 28, paddingVertical: 12 },

@@ -11,6 +11,8 @@ export const lightColors = {
   accent: '#2F6FED',
   /** Renkli butonların üstündeki metin ve ikon. */
   onAccent: '#FFFFFF',
+  /** Açılan pencerelerin arkasındaki karartma. */
+  scrim: '#00000066',
   callGreen: '#2DB84D',
   callRed: '#E5413B',
   missed: '#E5413B',
@@ -28,6 +30,7 @@ export const darkColors: ThemeColors = {
   divider: '#2C2C2E',
   accent: '#5B8DEF',
   onAccent: '#FFFFFF',
+  scrim: '#00000099',
   callGreen: '#34C759',
   callRed: '#FF453A',
   missed: '#FF453A',

@@ -3,6 +3,7 @@ package com.azatates.dialwise.telecom
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
+import com.azatates.dialwise.recording.RecordingController
 
 /**
  * Sistem, uygulama varsayılan telefon uygulamasıyken her çağrı için bu servise bağlanır.
@@ -28,14 +29,23 @@ class PhoneInCallService : InCallService() {
         override fun onAudioStateChanged(audio: AudioInfo) = Unit
     }
 
+    private val recordingListener = object : RecordingController.Listener {
+        override fun onRecordingChanged(callId: String?) = updateNotification()
+        override fun onRecordingsChanged() = Unit
+    }
+
     override fun onCreate() {
         super.onCreate()
         CallManager.service = this
         CallNotificationHelper.ensureChannels(this)
         CallManager.addListener(listener)
+        RecordingController.addListener(recordingListener)
+        RecordingController.attach(this)
     }
 
     override fun onDestroy() {
+        RecordingController.detach()
+        RecordingController.removeListener(recordingListener)
         CallManager.removeListener(listener)
         CallNotificationHelper.cancel(this)
         if (CallManager.service === this) {
@@ -68,7 +78,7 @@ class PhoneInCallService : InCallService() {
         val live = calls.firstOrNull { it.state != "disconnected" && it.state != "disconnecting" }
         when {
             ringing != null -> CallNotificationHelper.showIncoming(this, ringing)
-            live != null -> CallNotificationHelper.showOngoing(this, live)
+            live != null -> CallNotificationHelper.showOngoing(this, live, RecordingController.recordingCallId != null)
             else -> CallNotificationHelper.cancel(this)
         }
     }

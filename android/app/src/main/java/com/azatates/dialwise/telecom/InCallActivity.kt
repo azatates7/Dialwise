@@ -3,6 +3,7 @@ package com.azatates.dialwise.telecom
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import com.azatates.dialwise.recording.RecordingController
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultReactActivityDelegate
@@ -43,6 +44,11 @@ class InCallActivity : ReactActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        RecordingController.onInCallVisible()
     }
 
     override fun onDestroy() {

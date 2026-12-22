@@ -3,4 +3,14 @@
     <string name="channel_incoming_calls">Gelen aramalar</string>
     <string name="channel_ongoing_calls">Devam eden aramalar</string>
     <string name="unknown_caller">Bilinmeyen</string>
+    <string name="channel_recording">Arama kaydı</string>
+    <string name="channel_recording_alerts">Kayıt uyarıları</string>
+    <string name="recording_call">Arama kaydediliyor</string>
+    <string name="recording_indicator">● Kaydediliyor</string>
+    <string name="recording_failed_title">Arama kaydedilemedi</string>
+    <string name="recording_failed_text">Mikrofon kayıt için kullanılamadı. Araman bundan etkilenmez.</string>
+    <string name="recording_silenced_title">Kayıtta ses yok</string>
+    <string name="recording_silenced_text">Android bu arama sırasında kayıt için mikrofonu kapattı.</string>
+    <string name="recording_permission_title">Mikrofon izni gerekli</string>
+    <string name="recording_permission_text">Mikrofon izni verilene kadar aramalar kaydedilemez.</string>
 </resources>

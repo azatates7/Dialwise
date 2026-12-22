@@ -3,15 +3,21 @@ package com.azatates.dialwise.modules
 import android.Manifest
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Bundle
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
+import android.telephony.PhoneNumberUtils
+import android.telephony.TelephonyManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.azatates.dialwise.specs.NativeCallControlSpec
 import com.azatates.dialwise.telecom.AudioInfo
 import com.azatates.dialwise.telecom.CallInfo
 import com.azatates.dialwise.telecom.CallManager
+import com.azatates.dialwise.telecom.SimCountry
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -28,6 +34,8 @@ class CallControlModule(reactContext: ReactApplicationContext) :
 
     override fun invalidate() {
         CallManager.removeListener(this)
+        toneGenerator?.release()
+        toneGenerator = null
         super.invalidate()
     }
 
@@ -86,6 +94,35 @@ class CallControlModule(reactContext: ReactApplicationContext) :
 
     override fun stopDtmf(callId: String) = ui { CallManager.stopDtmf(callId) }
 
+    // ---- Tuş takımı ----
+
+    private var toneGenerator: ToneGenerator? = null
+
+    override fun playKeyTone(digit: String) = ui {
+        val tone = KEYS.indexOf(digit.firstOrNull() ?: ' ')
+        val audio = reactApplicationContext.getSystemService(AudioManager::class.java)
+        if (tone >= 0 && audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+            try {
+                val generator = toneGenerator
+                    ?: ToneGenerator(AudioManager.STREAM_DTMF, TONE_VOLUME).also { toneGenerator = it }
+                generator.startTone(tone, TONE_MS)
+            } catch (e: RuntimeException) {
+                // Ses donanımı meşgulse ToneGenerator oluşturulamayabiliyor; ses olmadan devam edilir.
+                Log.w(NAME, "Key tone failed", e)
+            }
+        }
+    }
+
+    override fun isEmergencyNumber(number: String): Boolean = try {
+        reactApplicationContext.getSystemService(TelephonyManager::class.java)?.isEmergencyNumber(number) ?: false
+    } catch (e: RuntimeException) {
+        Log.w(NAME, "Emergency number check failed", e)
+        false
+    }
+
+    override fun formatNumber(number: String): String =
+        PhoneNumberUtils.formatNumber(number, SimCountry.iso(reactApplicationContext)) ?: number
+
     // ---- Okuma ----
 
     override fun getActiveCalls(): WritableArray =
@@ -130,6 +167,7 @@ class CallControlModule(reactContext: ReactApplicationContext) :
     private fun CallInfo.toMap(): WritableMap = Arguments.createMap().apply {
         putString("id", id)
         putString("number", number)
+        putString("name", name)
         putString("state", state)
         putString("direction", direction)
         putDouble("connectTime", connectTime.toDouble())
@@ -155,5 +193,10 @@ class CallControlModule(reactContext: ReactApplicationContext) :
 
     companion object {
         const val NAME = NativeCallControlSpec.NAME
+
+        // Sıra ToneGenerator.TONE_DTMF_0…9, S (*), P (#) sabitleriyle aynı (0–11).
+        private const val KEYS = "0123456789*#"
+        private const val TONE_VOLUME = 80
+        private const val TONE_MS = 120
     }
 }
