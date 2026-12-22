@@ -1,6 +1,6 @@
 // GEÇİCİ GELİŞTİRME PANELİ (Faz 1 / Adım 3)
 // Native çağrı katmanını test etmek için. Yalnızca __DEV__ derlemede görünür.
-// Adım 5'te InCall ekranı, Faz 3'te gerçek Keypad gelince silinecek.
+// Faz 3'te gerçek Keypad gelince silinecek.
 // Kullanıcıya gösterilmediği için metinler i18n'e eklenmedi.
 
 import React, { useEffect, useState } from 'react';
