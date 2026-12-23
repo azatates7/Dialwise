@@ -69,31 +69,7 @@ class RecordingsModule(reactContext: ReactApplicationContext) :
         super.invalidate()
     }
 
-    // ---- Kayıt ----
-
-    override fun startManual(callId: String, promise: Promise) {
-        if (!RecordingController.hasMicPermission(reactApplicationContext)) {
-            promise.reject("E_PERMISSION", "RECORD_AUDIO permission is not granted")
-            return
-        }
-        UiThreadUtil.runOnUiThread {
-            try {
-                promise.resolve(RecordingController.start(callId))
-            } catch (e: Exception) {
-                promise.reject("E_RECORDER", e.message, e)
-            }
-        }
-    }
-
-    override fun stopManual(callId: String) {
-        UiThreadUtil.runOnUiThread { RecordingController.stop(callId) }
-    }
-
-    override fun getRecordingCallId(): String? = RecordingController.recordingCallId
-
-    override fun onRecordingChanged(callId: String?) {
-        if (callId != null) emitOnRecordingStarted(callId) else emitOnRecordingStopped()
-    }
+    override fun onRecordingChanged(callId: String?) = Unit
 
     override fun onRecordingsChanged() = emitOnRecordingsChanged()
 
@@ -246,6 +222,7 @@ class RecordingsModule(reactContext: ReactApplicationContext) :
             putDouble("date", recording.startedAt.toDouble())
             putDouble("durationMs", recording.durationMs.toDouble())
             putDouble("sizeBytes", recording.sizeBytes.toDouble())
+            putString("silence", recording.silence)
         }
     }
 

@@ -20,6 +20,7 @@ const recording = (id: number, over: Partial<Recording> = {}): Recording => ({
   date: Date.now() - id * 1000,
   durationMs: 60_000,
   sizeBytes: 480_000,
+  silence: '',
   ...over,
 });
 
@@ -72,6 +73,14 @@ describe('Kayıtlar ekranı', () => {
     // Satır kapanınca oynatma biter.
     await press(/^Çağrı/);
     expect(recordings.stopPlayback).toHaveBeenCalledWith(1);
+  });
+
+  it('sessiz kayıtta nedeni yazar', async () => {
+    const all = await recordings.list({ limit: 10, offset: 0 });
+    recordings.list.mockResolvedValue([{ ...all[0], silence: 'blocked' }]);
+    await open('Recordings');
+    expect(tree.root.findAll(n => /Android blocked/.test(n.props.accessibilityLabel ?? '')).length).toBeGreaterThan(0);
+    recordings.list.mockResolvedValue(all);
   });
 
   it('uzun basınca seçilen kayıtlar paylaşılır, onaydan sonra silinir', async () => {
@@ -165,9 +174,11 @@ it('Gizlilik politikası Ayarlardan açılır', async () => {
 });
 
 it('Son aramalar satırından kayıt dinlenir', async () => {
-  jest.mocked(NativeCallLog).query.mockResolvedValue([
-    { id: 1, number: '', name: '', type: 'incoming', date: Date.now(), duration: 60, simSlot: 0, recordingId: 9 },
-  ]);
+  jest
+    .mocked(NativeCallLog)
+    .query.mockResolvedValue([
+      { id: 1, number: '', name: '', type: 'incoming', date: Date.now(), duration: 60, simSlot: 0, recordingId: 9 },
+    ]);
   await act(async () => {
     tree = ReactTestRenderer.create(<App />);
   });

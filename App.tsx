@@ -5,6 +5,7 @@ import { BottomTabBar, BottomTabBarProps, createBottomTabNavigator } from '@reac
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { RootStackParamList, TabParamList } from './src/app/navigation';
+import { ReturnToCall } from './src/components/ReturnToCall';
 import { SimPickerHost } from './src/components/SimPicker';
 import { TabSwipe } from './src/components/TabSwipe';
 import { useDefaultDialer } from './src/hooks/UseDefaultDialer';
@@ -19,7 +20,11 @@ import { PrivacyScreen } from './src/screens/privacy/PrivacyScreen';
 import { RecentsScreen } from './src/screens/recents/RecentsScreen';
 import { RecordsScreen } from './src/screens/records/RecordsScreen';
 import { AutoRecordContactsScreen } from './src/screens/settings/AutoRecordContactsScreen';
+import { BlockedNumbersScreen } from './src/screens/settings/BlockedNumbersScreen';
+import { RejectMessagesScreen } from './src/screens/settings/RejectMessagesScreen';
 import { SettingsScreen } from './src/screens/settings/SettingsScreen';
+import { SpeedDialPickScreen } from './src/screens/settings/SpeedDialPickScreen';
+import { SpeedDialScreen } from './src/screens/settings/SpeedDialScreen';
 import { navigationTheme, useTheme } from './src/theme';
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -41,6 +46,7 @@ function switchTab(navigation: TabNavigation, step: 1 | -1) {
 
 const renderTabBar = (props: BottomTabBarProps) => (
   <TabSwipe onSwipe={step => switchTab(props.navigation, step)}>
+    <ReturnToCall />
     <BottomTabBar {...props} />
   </TabSwipe>
 );
@@ -67,7 +73,8 @@ function Tabs() {
         tabBarLabelStyle: { fontSize: 14 },
         tabBarActiveTintColor: colors.textPrimary,
         tabBarInactiveTintColor: colors.textSecondary,
-      }}>
+      }}
+    >
       <Tab.Screen name="Keypad" component={KeypadScreen} options={{ title: t('tabs.keypad') }} />
       <Tab.Screen name="Recents" component={RecentsScreen} options={{ title: t('tabs.recents') }} />
       <Tab.Screen name="Contacts" component={ContactsScreen} options={{ title: t('tabs.contacts') }} />
@@ -119,6 +126,14 @@ function Root() {
           options={{ title: t('settings.recordContacts') }}
         />
         <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t('menu.settings') }} />
+        <Stack.Screen name="BlockedNumbers" component={BlockedNumbersScreen} options={{ title: t('blocked.title') }} />
+        <Stack.Screen name="RejectMessages" component={RejectMessagesScreen} options={{ title: t('reject.title') }} />
+        <Stack.Screen name="SpeedDial" component={SpeedDialScreen} options={{ title: t('speed.title') }} />
+        <Stack.Screen
+          name="SpeedDialPick"
+          component={SpeedDialPickScreen}
+          options={({ route }) => ({ title: t('speed.pickFor', { digit: route.params.digit }) })}
+        />
         <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: t('privacy.title') }} />
       </Stack.Navigator>
       <SimPickerHost />

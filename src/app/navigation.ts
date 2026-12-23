@@ -15,9 +15,15 @@ export type RootStackParamList = {
   Records: { numbers?: string[]; title?: string } | undefined;
   Settings: undefined;
   AutoRecordContacts: undefined;
+  BlockedNumbers: undefined;
+  RejectMessages: undefined;
+  SpeedDial: undefined;
+  /** Tuşa atanacak kişinin seçimi. */
+  SpeedDialPick: { digit: string };
   Privacy: undefined;
 };
 
 export type CallDetailProps = NativeStackScreenProps<RootStackParamList, 'CallDetail'>;
 export type ContactDetailProps = NativeStackScreenProps<RootStackParamList, 'ContactDetail'>;
+export type SpeedDialPickProps = NativeStackScreenProps<RootStackParamList, 'SpeedDialPick'>;
 export type RecordsProps = NativeStackScreenProps<RootStackParamList, 'Records'>;

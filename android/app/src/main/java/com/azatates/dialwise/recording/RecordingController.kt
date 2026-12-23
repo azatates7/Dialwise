@@ -92,7 +92,8 @@ object RecordingController : CallManager.Listener {
 
     override fun onCallStateChanged(info: CallInfo) = guard {
         when (info.state) {
-            "active" -> if (evaluated.add(info.id)) autoRecord(info)
+            // Birleştirilmiş görüşmenin numarası yok: kime ait olduğu bilinmediği için ayrıca kaydedilmez.
+            "active" -> if (!info.conference && evaluated.add(info.id)) autoRecord(info)
             "disconnecting", "disconnected" -> stop(info.id)
         }
     }
@@ -196,8 +197,8 @@ object RecordingController : CallManager.Listener {
         listeners.forEach { guard { it.onRecordingChanged(null) } }
     }
 
-    /** result null ise kullanılabilir bir dosya oluşmadı. silenced: sistem mikrofonu baştan sona kapalı tuttu. */
-    internal fun onFinished(result: CallRecorder.Result?, silenced: Boolean) = guard {
+    /** result null ise kullanılabilir bir dosya oluşmadı. silence: ses yoksa nedeni. */
+    internal fun onFinished(result: CallRecorder.Result?, silence: String) = guard {
         val finished = session
         session = null
         recordingCallId = null
@@ -208,9 +209,9 @@ object RecordingController : CallManager.Listener {
             result.file.delete()
             return@guard
         }
-        if (silenced) RecordingNotifications.showSilenced(context)
+        if (silence != Silence.NONE) RecordingNotifications.showSilenced(context, silence)
         val endedAt = System.currentTimeMillis()
-        io.execute { guard { save(context, finished, result, endedAt) } }
+        io.execute { guard { save(context, finished, result, endedAt, silence) } }
     }
 
     // ---- Veritabanı ve arama geçmişi (io) ----
@@ -229,7 +230,7 @@ object RecordingController : CallManager.Listener {
         if (deleted > 0) notifyChanged()
     }
 
-    private fun save(context: Context, session: Session, result: CallRecorder.Result, endedAt: Long) {
+    private fun save(context: Context, session: Session, result: CallRecorder.Result, endedAt: Long, silence: String) {
         val rowId = RecordingsDb.get(context).insert(
             NewRecording(
                 filePath = result.file.absolutePath,
@@ -242,11 +243,12 @@ object RecordingController : CallManager.Listener {
                 durationMs = result.durationMs,
                 sizeBytes = result.file.length(),
                 phoneAccount = session.account,
+                silence = silence,
             ),
         )
         savedByCall.getOrPut(session.callId) { mutableListOf() }
             .add(Saved(rowId, session.number, session.startedAt))
-        Log.i(TAG, "Saved recording $rowId, ${result.durationMs} ms, source=${result.source}")
+        Log.i(TAG, "Saved recording $rowId, ${result.durationMs} ms, source=${result.source}, silence=$silence")
         notifyChanged()
         deleteExpired(context)
     }

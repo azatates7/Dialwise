@@ -12,16 +12,19 @@ const MAX_RELOAD = 500;
 
 export type CallLogStatus = 'loading' | 'notDefault' | 'ready' | 'denied' | 'error';
 
+export type CallFilter = 'missed' | 'incoming' | 'outgoing';
+
 type State = { status: CallLogStatus; entries: CallLogEntry[]; hasMore: boolean };
 
 type Options = {
-  missedOnly?: boolean;
+  /** Verilmezse tüm aramalar. */
+  type?: CallFilter;
   /** Yalnızca bu numaralar. Her çizimde yeni dizi verilirse liste sürekli yenilenir; useMemo kullanın. */
   numbers?: string[];
 };
 
 /** Sistem arama geçmişi. Geçmiş veya rehber değişince ve uygulama öne gelince yenilenir. */
-export function useCallLog({ missedOnly = false, numbers }: Options = {}) {
+export function useCallLog({ type, numbers }: Options = {}) {
   const [state, setState] = useState<State>({ status: 'loading', entries: [], hasMore: false });
   const loaded = useRef(0);
   // Her yenileme bu sayacı artırır; eski sorguların geç gelen sonuçları atılır.
@@ -30,8 +33,8 @@ export function useCallLog({ missedOnly = false, numbers }: Options = {}) {
 
   const query = useCallback(
     (limit: number, offset: number) =>
-      CallLog.query({ limit, offset, ...(missedOnly ? { type: 'missed' } : {}), ...(numbers ? { numbers } : {}) }),
-    [missedOnly, numbers],
+      CallLog.query({ limit, offset, ...(type ? { type } : {}), ...(numbers ? { numbers } : {}) }),
+    [type, numbers],
   );
 
   const reload = useCallback(async () => {

@@ -112,11 +112,13 @@ object CallNotificationHelper {
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
     }
 
-    private fun caller(context: Context, call: CallInfo): Person =
-        Person.Builder()
-            .setName(call.name.ifEmpty { call.number }.ifEmpty { AppLanguage.localized(context).getString(R.string.unknown_caller) })
+    private fun caller(context: Context, call: CallInfo): Person {
+        val fallback = if (call.conference) R.string.conference_call else R.string.unknown_caller
+        return Person.Builder()
+            .setName(call.name.ifEmpty { call.number }.ifEmpty { AppLanguage.localized(context).getString(fallback) })
             .setImportant(true)
             .build()
+    }
 
     private fun contentIntent(context: Context): PendingIntent =
         PendingIntent.getActivity(context, REQUEST_CONTENT, InCallActivity.intent(context), FLAGS)

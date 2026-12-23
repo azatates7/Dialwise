@@ -21,6 +21,19 @@ export const lightColors = {
 
 export type ThemeColors = typeof lightColors;
 
+/** Gelen arama ekranı: koyu ve açık temada aynıdır. */
+export const incomingColors = {
+  top: '#7164E0',
+  bottom: '#2C62D2',
+  text: '#FFFFFF',
+  avatar: '#E3E4FA',
+  icon: '#4B68D8',
+  button: '#FFFFFF',
+  answer: '#1FA344',
+  decline: '#E02B2B',
+  pill: '#FFFFFF2E',
+};
+
 export const darkColors: ThemeColors = {
   background: '#000000',
   surface: '#1C1C1E',

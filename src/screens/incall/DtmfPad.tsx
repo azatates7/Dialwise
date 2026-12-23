@@ -27,7 +27,8 @@ export function DtmfPad({ callId, onDigit }: { callId: string; onDigit: (digit: 
                 onDigit(digit);
               }}
               onPressOut={() => CallControl.stopDtmf(callId)}
-              style={({ pressed }) => [styles.key, pressed && { backgroundColor: colors.surfaceVariant }]}>
+              style={({ pressed }) => [styles.key, pressed && { backgroundColor: colors.surfaceVariant }]}
+            >
               <Text style={[styles.digit, { color: colors.textPrimary }]}>{digit}</Text>
             </Pressable>
           ))}

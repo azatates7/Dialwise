@@ -8,6 +8,7 @@ import { Icon } from '../../components/Icon';
 import { Notice } from '../../components/Notice';
 import { SearchField } from '../../components/SearchField';
 import { SwipeableRow } from '../../components/SwipeableRow';
+import { useFrequentContacts } from '../../hooks/UseFrequentContacts';
 import { usePhoneActions } from '../../hooks/UsePhoneActions';
 import { alphabet, useI18n } from '../../i18n';
 import type { Contact } from '../../native/Contacts';
@@ -17,19 +18,32 @@ import { useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
 import { AlphabetIndex } from './AlphabetIndex';
 import { buildRows, ContactListRow, letterAt, rowForLetter, searchContacts } from './contactList';
+import { FrequentContacts, frequentHeight } from './FrequentContacts';
 
 // Sabit yükseklikler sayesinde indeks, çizilmemiş satırlara da doğrudan atlayabilir.
 const HEADER_HEIGHT = 36;
 const ROW_HEIGHT = 64;
 const NO_NUMBERS: readonly string[] = [];
 
+function rowHeight(row: ContactListRow): number {
+  switch (row.type) {
+    case 'header':
+      return HEADER_HEIGHT;
+    case 'frequent':
+      return frequentHeight(row.items.length);
+    default:
+      return ROW_HEIGHT;
+  }
+}
+
 export function ContactsScreen() {
   const { colors } = useTheme();
   const { t, lang } = useI18n();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { status, contacts, phones } = useContacts();
-  const { addContact, callAny, messageAny } = usePhoneActions();
-  const { swipeActions } = useSettings();
+  const { addContact, call, callAny, messageAny } = usePhoneActions();
+  const { swipeActions, frequentContacts } = useSettings();
+  const frequent = useFrequentContacts(frequentContacts);
   // Liste kaydırılmadan önce null: açılışta harf parlamaz.
   const [activeLetter, setActiveLetter] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -44,14 +58,14 @@ export function ContactsScreen() {
         letterRows: new Map<string, number>(),
       };
     }
-    return buildRows(contacts, lang, t('contacts.favorites'));
-  }, [contacts, phones, query, searching, lang, t]);
+    return buildRows(contacts, lang, t('contacts.favorites'), { title: t('contacts.frequent'), items: frequent });
+  }, [contacts, phones, query, searching, lang, t, frequent]);
 
   const offsets = useMemo(() => {
     let y = 0;
     return rows.map(row => {
       const offset = y;
-      y += row.type === 'header' ? HEADER_HEIGHT : ROW_HEIGHT;
+      y += rowHeight(row);
       return offset;
     });
   }, [rows]);
@@ -112,9 +126,12 @@ export function ContactsScreen() {
                     color: item.key === `letter-${activeLetter}` ? colors.accent : colors.textSecondary,
                     backgroundColor: colors.background,
                   },
-                ]}>
+                ]}
+              >
                 {item.title}
               </Text>
+            ) : item.type === 'frequent' ? (
+              <FrequentContacts items={item.items} onCall={call} onOpen={open} />
             ) : (
               <ContactRow
                 contact={item.contact}
@@ -128,7 +145,7 @@ export function ContactsScreen() {
           getItemLayout={(_, i) => ({
             index: i,
             offset: offsets[i] ?? 0,
-            length: rows[i]?.type === 'header' ? HEADER_HEIGHT : ROW_HEIGHT,
+            length: rows[i] ? rowHeight(rows[i]) : ROW_HEIGHT,
           })}
           onScroll={e => setActiveLetter(letterAt(letterRows, offsets, e.nativeEvent.contentOffset.y))}
           scrollEventThrottle={32}
@@ -142,7 +159,8 @@ export function ContactsScreen() {
         accessibilityRole="button"
         accessibilityLabel={t('contacts.new')}
         onPress={() => addContact()}
-        style={({ pressed }) => [styles.fab, { backgroundColor: colors.accent }, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.fab, { backgroundColor: colors.accent }, pressed && styles.pressed]}
+      >
         <Icon name="ic_add" color={colors.onAccent} size={28} />
       </Pressable>
     </View>
@@ -177,7 +195,8 @@ const ContactRow = memo(function ContactRowView({ contact, numbers, onPress, onC
       }
       onAccessibilityAction={e => (e.nativeEvent.actionName === 'call' ? onCall : onMessage)(numbers)}
       onPress={() => onPress(contact.id)}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface }]}>
+      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface }]}
+    >
       <Avatar name={contact.name} photo={contact.photo} size={40} />
       <Text maxFontSizeMultiplier={1.5} style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
         {contact.name}

@@ -13,4 +13,13 @@
     <string name="recording_silenced_text">Android bu arama sırasında kayıt için mikrofonu kapattı.</string>
     <string name="recording_permission_title">Mikrofon izni gerekli</string>
     <string name="recording_permission_text">Mikrofon izni verilene kadar aramalar kaydedilemez.</string>
+    <string name="channel_follow_ups">Geri arama hatırlatmaları</string>
+    <string name="follow_up_rejected_minutes">%1$d dakika önce aradı, dönüş yapılmadı</string>
+    <string name="follow_up_rejected_hours">%1$d saat önce aradı, dönüş yapılmadı</string>
+    <string name="follow_up_callback_title">Geri ara: %1$s</string>
+    <string name="follow_up_callback_text">Geri aramak için hatırlatma kurmuştun.</string>
+    <string name="follow_up_call">Ara</string>
+    <string name="follow_up_message">Mesaj</string>
+    <string name="recording_empty_text">Mikrofon açıktı ama kayda hiç ses gelmedi.</string>
+    <string name="conference_call">Konferans</string>
 </resources>

@@ -1,10 +1,12 @@
 import { alphabet } from '../src/i18n/format';
 import type { Contact } from '../src/native/Contacts';
-import { buildRows, letterAt, rowForLetter, searchContacts } from '../src/screens/contacts/contactList';
+import { buildRows, frequentContacts, letterAt, rowForLetter, searchContacts } from '../src/screens/contacts/contactList';
 
 const contact = (id: number, name: string, starred = false): Contact => ({ id, name, starred, photo: '' });
 const titles = (rows: ReturnType<typeof buildRows>['rows']) =>
-  rows.map(r => (r.type === 'header' ? `# ${r.title}` : r.contact.name));
+  rows.map(r =>
+    r.type === 'header' ? `# ${r.title}` : r.type === 'frequent' ? r.items.map(i => i.contact.name) : r.contact.name,
+  );
 
 describe('buildRows', () => {
   const contacts = [
@@ -31,6 +33,36 @@ describe('buildRows', () => {
     const keys = buildRows(contacts, 'tr', 'Favoriler').rows.map(r => r.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
+});
+
+it('sık arananlar: bağlanmayan ve kayıtsız aramalar sayılmaz, numara en çok kullanılandır', () => {
+  const contacts = [contact(1, 'Ali'), contact(2, 'Cem'), contact(3, 'Efe')];
+  const phones = [
+    { contactId: 1, number: '0555 000 00 01' },
+    { contactId: 1, number: '0212 000 00 01' },
+    { contactId: 2, number: '0555 000 00 02' },
+    { contactId: 3, number: '0555 000 00 03' },
+  ];
+  const made = (number: string, duration = 30) => ({ number, duration });
+  const entries = [
+    made('+905550000002'),
+    made('+902120000001'),
+    made('+905550000001'),
+    made('+905550000001'),
+    made('+905550000003', 0),
+    made('+905559999999'),
+    made(''),
+  ];
+  const items = frequentContacts(entries, contacts, phones);
+  expect(items.map(i => [i.contact.name, i.number])).toEqual([
+    ['Ali', '+905550000001'],
+    ['Cem', '+905550000002'],
+  ]);
+  expect(frequentContacts(entries, contacts, phones, 1)).toHaveLength(1);
+
+  const { rows, letterRows } = buildRows(contacts, 'tr', 'Favoriler', { title: 'Sık arananlar', items });
+  expect(titles(rows).slice(0, 4)).toEqual(['# Sık arananlar', ['Ali', 'Cem'], '# A', 'Ali']);
+  expect(letterRows.get('A')).toBe(2);
 });
 
 it('indeks: boş harf sonraki, sonda ise önceki dolu harfe gider', () => {

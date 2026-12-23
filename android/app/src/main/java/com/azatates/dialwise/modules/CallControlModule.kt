@@ -1,22 +1,27 @@
 package com.azatates.dialwise.modules
 
 import android.Manifest
-import android.content.ComponentName
+import android.app.KeyguardManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Bundle
-import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.PhoneNumberUtils
-import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.azatates.dialwise.MainActivity
 import com.azatates.dialwise.specs.NativeCallControlSpec
 import com.azatates.dialwise.telecom.AudioInfo
 import com.azatates.dialwise.telecom.CallInfo
 import com.azatates.dialwise.telecom.CallManager
+import com.azatates.dialwise.telecom.EmergencyNumbers
+import com.azatates.dialwise.telecom.EndedCall
+import com.azatates.dialwise.telecom.InCallActivity
+import com.azatates.dialwise.telecom.Redial
+import com.azatates.dialwise.telecom.RedialPlan
 import com.azatates.dialwise.telecom.SimAccounts
 import com.azatates.dialwise.telecom.SimCountry
 import com.facebook.react.bridge.Arguments
@@ -60,7 +65,7 @@ class CallControlModule(reactContext: ReactApplicationContext) :
             return
         }
         val extras = Bundle()
-        accountId?.let { parseAccountId(it) }?.let {
+        accountId?.let { SimAccounts.parse(it) }?.let {
             extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it)
         }
         try {
@@ -73,14 +78,48 @@ class CallControlModule(reactContext: ReactApplicationContext) :
 
     override fun answer(callId: String) = ui { CallManager.answer(callId) }
 
+    override fun endAndAnswer(callId: String) = ui { CallManager.endAndAnswer(callId) }
+
     override fun reject(callId: String) = ui { CallManager.reject(callId) }
 
+    override fun rejectWithMessage(callId: String, message: String) = ui { CallManager.reject(callId, message) }
+
     override fun hangup(callId: String) = ui { CallManager.hangup(callId) }
+
+    override fun addCall() = ui {
+        val context = reactApplicationContext
+        val open = {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("tel:"), context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        val activity = context.currentActivity
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        if (activity != null && keyguard?.isKeyguardLocked == true) {
+            keyguard.requestDismissKeyguard(
+                activity,
+                object : KeyguardManager.KeyguardDismissCallback() {
+                    override fun onDismissSucceeded() = open()
+                },
+            )
+        } else {
+            open()
+        }
+    }
+
+    override fun merge(callId: String) = ui { CallManager.merge(callId) }
+
+    override fun showInCall() = ui {
+        if (CallManager.activeCalls().isNotEmpty()) {
+            reactApplicationContext.startActivity(InCallActivity.intent(reactApplicationContext))
+        }
+    }
 
     override fun hold(callId: String, on: Boolean) = ui { CallManager.hold(callId, on) }
 
     override fun selectPhoneAccount(callId: String, accountId: String) {
-        val handle = parseAccountId(accountId) ?: return
+        val handle = SimAccounts.parse(accountId) ?: return
         ui { CallManager.selectPhoneAccount(callId, handle) }
     }
 
@@ -114,12 +153,8 @@ class CallControlModule(reactContext: ReactApplicationContext) :
         }
     }
 
-    override fun isEmergencyNumber(number: String): Boolean = try {
-        reactApplicationContext.getSystemService(TelephonyManager::class.java)?.isEmergencyNumber(number) ?: false
-    } catch (e: RuntimeException) {
-        Log.w(NAME, "Emergency number check failed", e)
-        false
-    }
+    override fun isEmergencyNumber(number: String): Boolean =
+        EmergencyNumbers.contains(reactApplicationContext, number)
 
     override fun formatNumber(number: String): String =
         PhoneNumberUtils.formatNumber(number, SimCountry.iso(reactApplicationContext)) ?: number
@@ -129,6 +164,19 @@ class CallControlModule(reactContext: ReactApplicationContext) :
     override fun getActiveCalls(): WritableArray =
         Arguments.createArray().apply { CallManager.activeCalls().forEach { pushMap(it.toMap()) } }
 
+    override fun getCallSummary(): WritableMap? = CallManager.summary?.toMap()
+
+    override fun closeCallSummary() = ui { CallManager.showSummary(null) }
+
+    override fun getRedial(): WritableMap? = CallManager.redial?.toMap()
+
+    override fun redialNow() = ui { Redial.dial(reactApplicationContext) }
+
+    override fun cancelRedial() = ui { Redial.cancel() }
+
+    override fun isLocked(): Boolean =
+        reactApplicationContext.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
     override fun getAudioState(): WritableMap = CallManager.audioInfo().toMap()
 
     override fun getPhoneAccounts(promise: Promise) {
@@ -136,7 +184,7 @@ class CallControlModule(reactContext: ReactApplicationContext) :
         for (handle in SimAccounts.list(reactApplicationContext)) {
             result.pushMap(
                 Arguments.createMap().apply {
-                    putString("id", formatAccountId(handle))
+                    putString("id", SimAccounts.format(handle))
                     putString("label", telecom.getPhoneAccount(handle)?.label?.toString().orEmpty())
                 },
             )
@@ -154,7 +202,29 @@ class CallControlModule(reactContext: ReactApplicationContext) :
 
     override fun onAudioStateChanged(audio: AudioInfo) = emitOnAudioStateChanged(audio.toMap())
 
+    override fun onSummaryChanged(call: EndedCall?) {
+        call?.let { emitOnCallSummary(it.toMap()) }
+    }
+
+    override fun onRedialChanged(plan: RedialPlan?) {
+        plan?.let { emitOnRedial(it.toMap()) }
+    }
+
     // ---- Dönüşümler ----
+
+    private fun RedialPlan.toMap(): WritableMap = Arguments.createMap().apply {
+        putString("number", number)
+        putString("name", name)
+        putInt("attempt", attempt)
+        putInt("attempts", attempts)
+        putDouble("dueAt", dueAt.toDouble())
+    }
+
+    private fun EndedCall.toMap(): WritableMap = Arguments.createMap().apply {
+        putString("number", number)
+        putString("name", name)
+        putDouble("duration", (durationMs / 1000).toDouble())
+    }
 
     private fun CallInfo.toMap(): WritableMap = Arguments.createMap().apply {
         putString("id", id)
@@ -164,23 +234,16 @@ class CallControlModule(reactContext: ReactApplicationContext) :
         putString("direction", direction)
         putDouble("connectTime", connectTime.toDouble())
         putBoolean("canHold", canHold)
+        putBoolean("canText", canText)
+        putBoolean("canMerge", canMerge)
+        putBoolean("conference", conference)
+        putString("parentId", parentId)
     }
 
     private fun AudioInfo.toMap(): WritableMap = Arguments.createMap().apply {
         putBoolean("muted", muted)
         putString("route", route)
         putArray("supportedRoutes", Arguments.createArray().apply { supportedRoutes.forEach { pushString(it) } })
-    }
-
-    /** PhoneAccountHandle → "paket/sınıf|id" */
-    private fun formatAccountId(handle: PhoneAccountHandle): String =
-        "${handle.componentName.flattenToString()}|${handle.id}"
-
-    private fun parseAccountId(value: String): PhoneAccountHandle? {
-        val separator = value.indexOf('|')
-        if (separator <= 0) return null
-        val component = ComponentName.unflattenFromString(value.substring(0, separator)) ?: return null
-        return PhoneAccountHandle(component, value.substring(separator + 1))
     }
 
     companion object {

@@ -3,12 +3,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NavigationProp, useNavigation } from '@react-navigation/native';
 import type { RootStackParamList } from '../../app/navigation';
 import { useDefaultDialer } from '../../hooks/UseDefaultDialer';
+import { useRejectMessages } from '../../hooks/UseRejectMessages';
 import { TKey, useI18n } from '../../i18n';
 import { CallControl, PhoneAccount } from '../../native/CallControl';
+import { useBlockedNumbers } from '../../store/blockedNumbers';
 import { refreshContacts } from '../../store/contacts';
 import { appVersion, LanguageSetting, updateSettings, useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
 import { RecordingSettings } from './RecordingSettings';
+import { RedialSettings } from './RedialSettings';
 import { Choice, LinkRow, settingStyles, Toggle } from './SettingRows';
 
 const LANGUAGES: [LanguageSetting, TKey][] = [
@@ -24,6 +27,9 @@ export function SettingsScreen() {
   const settings = useSettings();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { isDefault, request } = useDefaultDialer();
+  const blocked = useBlockedNumbers();
+  const speedDialCount = Object.keys(settings.speedDial).length;
+  const rejectCount = useRejectMessages().length;
   const [accounts, setAccounts] = useState<PhoneAccount[]>([]);
 
   useEffect(() => {
@@ -53,7 +59,8 @@ export function SettingsScreen() {
               onPress={() => {
                 request().catch(() => undefined);
               }}
-              style={styles.set}>
+              style={styles.set}
+            >
               <Text style={[styles.setText, { color: colors.accent }]}>{t('settings.set')}</Text>
             </Pressable>
           )}
@@ -68,6 +75,69 @@ export function SettingsScreen() {
           detail={t('settings.swipeDetail')}
           value={settings.swipeActions}
           onChange={swipeActions => updateSettings({ swipeActions })}
+        />
+        <Toggle
+          title={t('settings.avoidBluetooth')}
+          detail={t('settings.avoidBluetoothDetail')}
+          value={settings.avoidBluetooth}
+          onChange={avoidBluetooth => updateSettings({ avoidBluetooth })}
+        />
+        <Toggle
+          title={t('settings.flip')}
+          detail={t('settings.flipDetail')}
+          value={settings.flipToSilence}
+          onChange={flipToSilence => updateSettings({ flipToSilence })}
+        />
+        <Toggle
+          title={t('settings.frequent')}
+          detail={t('settings.frequentDetail')}
+          value={settings.frequentContacts}
+          onChange={frequentContacts => updateSettings({ frequentContacts })}
+        />
+        <Toggle
+          title={t('settings.lockNote')}
+          detail={t('settings.lockNoteDetail')}
+          value={settings.noteOnLockScreen}
+          onChange={noteOnLockScreen => updateSettings({ noteOnLockScreen })}
+        />
+        <LinkRow
+          title={t('blocked.title')}
+          detail={
+            blocked.status === 'ready'
+              ? blocked.numbers.length > 0
+                ? t('blocked.count', { count: blocked.numbers.length })
+                : t('blocked.empty')
+              : undefined
+          }
+          onPress={() => navigation.navigate('BlockedNumbers')}
+        />
+        <LinkRow
+          title={t('speed.title')}
+          detail={speedDialCount > 0 ? t('speed.count', { count: speedDialCount }) : t('speed.none')}
+          onPress={() => navigation.navigate('SpeedDial')}
+        />
+        <LinkRow
+          title={t('reject.title')}
+          detail={rejectCount > 0 ? t('reject.count', { count: rejectCount }) : t('reject.none')}
+          onPress={() => navigation.navigate('RejectMessages')}
+        />
+      </View>
+
+      <RedialSettings />
+
+      <Text style={[settingStyles.section, { color: colors.textSecondary }]}>{t('followUp.section')}</Text>
+      <View style={[settingStyles.card, { backgroundColor: colors.surface }]}>
+        <Toggle
+          title={t('followUp.rejected')}
+          detail={t('followUp.rejectedDetail')}
+          value={settings.rejectedReminder}
+          onChange={rejectedReminder => updateSettings({ rejectedReminder })}
+        />
+        <Toggle
+          title={t('followUp.afterCall')}
+          detail={t('followUp.afterCallDetail')}
+          value={settings.afterCallNote}
+          onChange={afterCallNote => updateSettings({ afterCallNote })}
         />
       </View>
 

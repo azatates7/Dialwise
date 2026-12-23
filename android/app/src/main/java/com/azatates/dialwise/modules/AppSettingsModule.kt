@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import com.azatates.dialwise.BuildConfig
 import com.azatates.dialwise.specs.NativeAppSettingsSpec
 import com.facebook.react.bridge.ReactApplicationContext
+import org.json.JSONException
+import org.json.JSONObject
 
 class AppSettingsModule(reactContext: ReactApplicationContext) : NativeAppSettingsSpec(reactContext) {
 
@@ -21,6 +23,13 @@ class AppSettingsModule(reactContext: ReactApplicationContext) : NativeAppSettin
 
         /** src/store/settings.ts tüm ayarları bu anahtarda JSON olarak tutar. */
         const val KEY_SETTINGS = "settings"
+
+        /** Kayıtlı ayarlar. Yalnızca değiştirilmiş olanlar bulunur; bozuksa boş döner. */
+        fun json(context: Context): JSONObject = try {
+            JSONObject(prefs(context).getString(KEY_SETTINGS, null) ?: "{}")
+        } catch (_: JSONException) {
+            JSONObject()
+        }
 
         fun prefs(context: Context): SharedPreferences =
             context.getSharedPreferences("settings", Context.MODE_PRIVATE)

@@ -3,6 +3,7 @@ package com.azatates.dialwise.telecom
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
+import com.azatates.dialwise.followup.FollowUps
 import com.azatates.dialwise.recording.RecordingController
 
 /**
@@ -19,14 +20,16 @@ class PhoneInCallService : InCallService() {
             if (info.direction == "outgoing" || info.state == "select_account") {
                 startActivity(InCallActivity.intent(this@PhoneInCallService))
             }
-            updateNotification()
+            update()
         }
 
-        override fun onCallStateChanged(info: CallInfo) = updateNotification()
+        override fun onCallStateChanged(info: CallInfo) = update()
 
-        override fun onCallRemoved(id: String) = updateNotification()
+        override fun onCallRemoved(id: String) = update()
 
-        override fun onAudioStateChanged(audio: AudioInfo) = Unit
+        override fun onAudioStateChanged(audio: AudioInfo) = ProximityScreen.update(this@PhoneInCallService)
+
+        override fun onCallEnded(call: EndedCall) = FollowUps.onCallEnded(this@PhoneInCallService, call)
     }
 
     private val recordingListener = object : RecordingController.Listener {
@@ -47,6 +50,8 @@ class PhoneInCallService : InCallService() {
         RecordingController.detach()
         RecordingController.removeListener(recordingListener)
         CallManager.removeListener(listener)
+        ProximityScreen.release()
+        FlipToSilence.stop()
         CallNotificationHelper.cancel(this)
         if (CallManager.service === this) {
             CallManager.service = null
@@ -71,11 +76,19 @@ class PhoneInCallService : InCallService() {
         CallManager.onAudioStateChanged(audioState)
     }
 
+    private fun update() {
+        updateNotification()
+        ProximityScreen.update(this)
+        FlipToSilence.update(this)
+    }
+
     /** Çalan arama varsa "gelen arama", yoksa ilk canlı çağrı için "devam eden arama" bildirimi. */
     private fun updateNotification() {
         val calls = CallManager.activeCalls()
         val ringing = calls.firstOrNull { it.state == "ringing" }
-        val live = calls.firstOrNull { it.state != "disconnected" && it.state != "disconnecting" }
+        val live = calls.firstOrNull {
+            it.parentId.isEmpty() && it.state != "disconnected" && it.state != "disconnecting"
+        }
         when {
             ringing != null -> CallNotificationHelper.showIncoming(this, ringing)
             live != null -> CallNotificationHelper.showOngoing(this, live, RecordingController.recordingCallId != null)

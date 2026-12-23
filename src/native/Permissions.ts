@@ -40,6 +40,11 @@ export function requestCallLogPermission(): Promise<void> {
   return requestOrOpenSettings([READ_CALL_LOG, READ_CONTACTS]);
 }
 
+/** Geçmişten arama silmek için. Okuma izniyle aynı grupta olduğu için sistem genellikle sormadan verir. */
+export function requestCallLogEditPermission(): Promise<void> {
+  return requestOrOpenSettings([PermissionsAndroid.PERMISSIONS.WRITE_CALL_LOG]);
+}
+
 export function requestContactsPermission(): Promise<void> {
   return requestOrOpenSettings([PermissionsAndroid.PERMISSIONS.READ_CONTACTS]);
 }

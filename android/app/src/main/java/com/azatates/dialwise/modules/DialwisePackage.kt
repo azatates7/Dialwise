@@ -17,6 +17,8 @@ class DialwisePackage : BaseReactPackage() {
             ContactsModule.NAME -> ContactsModule(reactContext)
             AppSettingsModule.NAME -> AppSettingsModule(reactContext)
             RecordingsModule.NAME -> RecordingsModule(reactContext)
+            BlockedNumbersModule.NAME -> BlockedNumbersModule(reactContext)
+            FollowUpsModule.NAME -> FollowUpsModule(reactContext)
             else -> null
         }
 
@@ -28,6 +30,8 @@ class DialwisePackage : BaseReactPackage() {
             ContactsModule.NAME,
             AppSettingsModule.NAME,
             RecordingsModule.NAME,
+            BlockedNumbersModule.NAME,
+            FollowUpsModule.NAME,
         ).associateWith { name ->
             ReactModuleInfo(
                 name,

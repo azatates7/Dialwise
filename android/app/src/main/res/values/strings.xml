@@ -13,4 +13,13 @@
     <string name="recording_silenced_text">Android blocked the microphone for recording during this call.</string>
     <string name="recording_permission_title">Microphone access needed</string>
     <string name="recording_permission_text">Calls can\'t be recorded until you allow microphone access.</string>
+    <string name="channel_follow_ups">Call back reminders</string>
+    <string name="follow_up_rejected_minutes">Called %1$d minutes ago. You haven\'t been in touch since.</string>
+    <string name="follow_up_rejected_hours">Called %1$d hours ago. You haven\'t been in touch since.</string>
+    <string name="follow_up_callback_title">Call back: %1$s</string>
+    <string name="follow_up_callback_text">You asked to be reminded to call back.</string>
+    <string name="follow_up_call">Call</string>
+    <string name="follow_up_message">Message</string>
+    <string name="recording_empty_text">The microphone was on, but no sound reached the recording.</string>
+    <string name="conference_call">Conference call</string>
 </resources>

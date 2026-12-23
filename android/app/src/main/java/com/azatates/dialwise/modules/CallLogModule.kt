@@ -25,6 +25,7 @@ import com.azatates.dialwise.telecom.SimAccounts
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import java.util.concurrent.Executors
@@ -60,7 +61,7 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
             promise.reject("E_PERMISSION", "READ_CALL_LOG permission is not granted")
             return
         }
-        val missedOnly = options.hasKey("type") && options.getString("type") == "missed"
+        val types = FILTERS[if (options.hasKey("type")) options.getString("type") else null]
         val numbers = if (options.hasKey("numbers")) {
             options.getArray("numbers")?.toArrayList()?.filterIsInstance<String>()?.filter { it.isNotEmpty() }
         } else {
@@ -72,7 +73,7 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
             try {
                 observe()
                 val result = Arguments.createArray()
-                read(missedOnly, numbers, limit, offset).forEach { result.pushMap(it) }
+                read(types, numbers, limit, offset).forEach { result.pushMap(it) }
                 promise.resolve(result)
             } catch (e: Exception) {
                 promise.reject("E_CALL_LOG", e.message, e)
@@ -92,6 +93,24 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
         }
     }
 
+    override fun remove(ids: ReadableArray, promise: Promise) {
+        val rows = ids.toArrayList().filterIsInstance<Double>().map { it.toLong() }
+        if (!hasPermission(Manifest.permission.WRITE_CALL_LOG)) {
+            promise.reject("E_PERMISSION", "WRITE_CALL_LOG permission is not granted")
+            return
+        }
+        executor.execute {
+            try {
+                rows.chunked(MAX_LIMIT).forEach {
+                    resolver.delete(Calls.CONTENT_URI, "${Calls._ID} IN (${it.joinToString()})", null)
+                }
+                promise.resolve(null)
+            } catch (e: Exception) {
+                promise.reject("E_CALL_LOG", e.message, e)
+            }
+        }
+    }
+
     /** Gözlemci izin verilmeden kaydedilemediği için ilk sorguda kaydedilir. */
     @Synchronized
     private fun observe() {
@@ -100,14 +119,14 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
         observing = true
     }
 
-    private fun read(missedOnly: Boolean, numbers: List<String>?, limit: Int, offset: Int): List<WritableMap> {
-        if (numbers == null) return readFrom(Calls.CONTENT_URI, missedOnly, limit, offset)
+    private fun read(types: List<Int>?, numbers: List<String>?, limit: Int, offset: Int): List<WritableMap> {
+        if (numbers == null) return readFrom(Calls.CONTENT_URI, types, limit, offset)
         // Numarayı farklı yazımlarıyla (+90…, 0…) sistem eşleştirir ama sorgu başına tek numara alır.
         // Bir kişinin numaraları ayrı ayrı okunup tarihe göre birleştirilir.
         return numbers
             .flatMap {
                 val uri = Uri.withAppendedPath(Calls.CONTENT_FILTER_URI, Uri.encode(it))
-                readFrom(uri, missedOnly, offset + limit, 0)
+                readFrom(uri, types, offset + limit, 0)
             }
             .distinctBy { it.getDouble("id") }
             .sortedByDescending { it.getDouble("date") }
@@ -115,12 +134,12 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
             .take(limit)
     }
 
-    private fun readFrom(base: Uri, missedOnly: Boolean, limit: Int, offset: Int): List<WritableMap> {
+    private fun readFrom(base: Uri, types: List<Int>?, limit: Int, offset: Int): List<WritableMap> {
         val uri = base.buildUpon()
             .appendQueryParameter(Calls.LIMIT_PARAM_KEY, limit.toString())
             .appendQueryParameter(Calls.OFFSET_PARAM_KEY, offset.toString())
             .build()
-        val selection = if (missedOnly) "${Calls.TYPE} = ${Calls.MISSED_TYPE}" else null
+        val selection = types?.let { "${Calls.TYPE} IN (${it.joinToString()})" }
 
         val slots = simSlots()
         val names = HashMap<String, String?>()
@@ -187,6 +206,12 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
     companion object {
         const val NAME = NativeCallLogSpec.NAME
         private const val MAX_LIMIT = 500
+
+        private val FILTERS = mapOf(
+            "missed" to listOf(Calls.MISSED_TYPE),
+            "incoming" to listOf(Calls.INCOMING_TYPE, Calls.ANSWERED_EXTERNALLY_TYPE, Calls.REJECTED_TYPE),
+            "outgoing" to listOf(Calls.OUTGOING_TYPE),
+        )
 
         // toMap() sütunları bu sırayla okur.
         private val PROJECTION = arrayOf(

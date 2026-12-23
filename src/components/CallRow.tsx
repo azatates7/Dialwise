@@ -13,8 +13,12 @@ import { SwipeableRow } from './SwipeableRow';
 type Props = {
   entry: CallLogEntry;
   expanded: boolean;
+  /** Çoklu seçim sürüyorsa seçili olup olmadığı, sürmüyorsa null. */
+  selected?: boolean | null;
   swipeEnabled: boolean;
   onToggle: (id: number) => void;
+  /** Basılı tutunca ve seçim sürerken dokununca. */
+  onSelect?: (id: number) => void;
   onCall: (number: string) => void;
   onMessage: (number: string) => void;
   onDetails: (entry: CallLogEntry) => void;
@@ -22,7 +26,7 @@ type Props = {
 
 /** Son aramalar satırı. Dokununca Ara / Mesaj / Detay ve kayıt varsa Kaydı dinle açılır. */
 export const CallRow = memo(function CallRowView(props: Props) {
-  const { entry, expanded, swipeEnabled, onToggle, onCall, onMessage, onDetails } = props;
+  const { entry, expanded, selected = null, swipeEnabled, onToggle, onSelect, onCall, onMessage, onDetails } = props;
   const { colors } = useTheme();
   const { t, lang } = useI18n();
   const { icon, label } = typeInfo(entry.type);
@@ -44,14 +48,25 @@ export const CallRow = memo(function CallRowView(props: Props) {
   const row = (
     <View style={{ backgroundColor: colors.surface }}>
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole={selected === null ? 'button' : 'checkbox'}
         accessibilityLabel={[title, t(label), time, ...(entry.recordingId > 0 ? [t('call.recorded')] : [])].join(', ')}
-        accessibilityState={{ expanded }}
-        // Gizli numarada kaydı dinlemek dışında yapılacak işlem yok.
-        disabled={!entry.number && entry.recordingId === 0}
-        onPress={() => onToggle(entry.id)}
-        style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceVariant }]}>
-        <Icon name={icon} color={missed ? colors.missed : colors.textSecondary} size={20} />
+        accessibilityState={selected === null ? { expanded } : { checked: selected }}
+        onPress={() => {
+          if (selected !== null) {
+            onSelect?.(entry.id);
+          } else if (entry.number || entry.recordingId > 0) {
+            // Gizli numarada kaydı dinlemek dışında yapılacak işlem yok.
+            onToggle(entry.id);
+          }
+        }}
+        onLongPress={onSelect && (() => onSelect(entry.id))}
+        style={({ pressed }) => [styles.row, (pressed || selected) && { backgroundColor: colors.surfaceVariant }]}
+      >
+        <Icon
+          name={selected ? 'ic_check' : icon}
+          color={selected ? colors.accent : missed ? colors.missed : colors.textSecondary}
+          size={20}
+        />
         <View style={styles.texts}>
           <Text style={[styles.title, { color: missed ? colors.missed : colors.textPrimary }]} numberOfLines={1}>
             {title}

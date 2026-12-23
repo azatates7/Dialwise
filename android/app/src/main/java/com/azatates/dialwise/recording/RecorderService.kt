@@ -27,7 +27,10 @@ class RecorderService : Service() {
 
     private val silenceProbe = object : Runnable {
         override fun run() {
-            probe()
+            recorder?.let {
+                probe(it)
+                it.hasSound()
+            }
             handler.postDelayed(this, PROBE_INTERVAL_MS)
         }
     }
@@ -73,6 +76,7 @@ class RecorderService : Service() {
         val engine = recorder
         recorder = null
         handler.removeCallbacks(silenceProbe)
+        val silence = engine?.let { silenceOf(it) } ?: Silence.NONE
         val result = try {
             engine?.stop()
         } catch (e: Exception) {
@@ -80,7 +84,7 @@ class RecorderService : Service() {
             null
         }
         close()
-        RecordingController.onFinished(result, silenced = heard == false)
+        RecordingController.onFinished(result, silence)
     }
 
     override fun onDestroy() {
@@ -89,8 +93,17 @@ class RecorderService : Service() {
         super.onDestroy()
     }
 
-    private fun probe() {
-        val silenced = recorder?.isSilenced() ?: return
+    private fun silenceOf(engine: CallRecorder): String {
+        probe(engine)
+        return when {
+            engine.hasSound() -> Silence.NONE
+            heard == false -> Silence.BLOCKED
+            else -> Silence.EMPTY
+        }
+    }
+
+    private fun probe(engine: CallRecorder) {
+        val silenced = engine.isSilenced() ?: return
         heard = heard == true || !silenced
     }
 

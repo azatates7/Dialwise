@@ -39,7 +39,7 @@ Dialwise bu yüzden kayıt boyunca `AudioRecordingConfiguration.isClientSilenced
 
 ## Cihaz sonuçları
 
-Henüz denenmedi.
+23 Aralık 2026: Kullanıcının telefonunda (Android sürümü bilinmiyor) kayıt oluştu ama **ses yok**; Bluetooth açıktı. Kayıtlar listesi artık nedeni yazıyor: "Android mikrofonu kapattı" kesin sistem kısıtıdır, "hiç ses gelmedi" ise ses yoluyla ilgilidir. Bluetooth bağlıyken telefonun kendi mikrofonu tercih edilir.
 
 | Cihaz / Android | Ahize | Hoparlör | Seçilen kaynak | Not |
 |---|---|---|---|---|

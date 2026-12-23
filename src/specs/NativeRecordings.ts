@@ -13,6 +13,8 @@ export type Recording = {
   date: number;
   durationMs: number;
   sizeBytes: number;
+  /** '' ses var | 'blocked' Android mikrofonu kapattı | 'empty' mikrofon açıktı ama ses gelmedi */
+  silence: string;
 };
 
 export type RecordingQuery = {
@@ -29,12 +31,6 @@ export type StorageUsage = { count: number; bytes: number };
 export type PlaybackProgress = { id: number; playing: boolean; positionMs: number; durationMs: number };
 
 export interface Spec extends TurboModule {
-  /** Süren görüşmeyi kaydetmeye başlar. Mikrofon izni yoksa hata, başlatılamıyorsa false. */
-  startManual(callId: string): Promise<boolean>;
-  stopManual(callId: string): void;
-  /** Şu an kaydedilen çağrının id'si; kayıt yoksa null. */
-  getRecordingCallId(): string | null;
-
   /** Yeniden eskiye. */
   list(query: RecordingQuery): Promise<ReadonlyArray<Recording>>;
   /** Ses dosyalarını ve kayıt bilgilerini kalıcı olarak siler. Silinemeyen varsa hata verir. */
@@ -58,8 +54,6 @@ export interface Spec extends TurboModule {
   /** Kayıt bildiriminin sistem ayarını açar. */
   openNotificationSettings(): void;
 
-  readonly onRecordingStarted: CodegenTypes.EventEmitter<string>;
-  readonly onRecordingStopped: CodegenTypes.EventEmitter<void>;
   /** Kayıt listesi değişti: eklendi, silindi veya arama geçmişiyle eşleşti. */
   readonly onRecordingsChanged: CodegenTypes.EventEmitter<void>;
   readonly onPlaybackProgress: CodegenTypes.EventEmitter<PlaybackProgress>;

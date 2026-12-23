@@ -1,64 +1,87 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
 import { useActiveCalls } from '../../hooks/UseActiveCalls';
-import { useMicrophonePermission } from '../../hooks/UseMicrophonePermission';
-import { useRecordingCall } from '../../hooks/UseRecordingCall';
 import { useI18n } from '../../i18n';
 import { AudioState, CallControl, CallInfo, formatPhone, PhoneAccount } from '../../native/CallControl';
-import { Recordings } from '../../native/Recordings';
 import { useTheme } from '../../theme';
+import { RoundButton } from '../../components/RoundButton';
+import { AfterCallView } from './AfterCallView';
 import { DtmfPad } from './DtmfPad';
-import { fallbackRoute, formatTimer, isEnding, pickCalls, statusKey } from './callState';
+import { IncomingActions } from './IncomingActions';
+import { IncomingCallView } from './IncomingCallView';
+import { RedialView } from './RedialView';
+import { SlideToEnd } from './SlideToEnd';
+import { fallbackRoute, formatTimer, isEnding, pickCalls, statusKey, topCalls } from './callState';
 
 /** Görüşme ekranı (InCallActivity). */
 export function InCallScreen() {
   const { colors } = useTheme();
-  const { calls, audio } = useActiveCalls();
+  const { calls, audio, summary, redial } = useActiveCalls();
   const { primary, other } = pickCalls(calls);
+  const others = topCalls(calls).filter(c => c !== primary && !isEnding(c));
 
+  if (primary?.state === 'ringing' && !other) {
+    return <IncomingCallView key={primary.id} call={primary} />;
+  }
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* key: çağrı değişince tuş takımı gibi ekran durumu sıfırlanır. */}
-      {primary && <CallView key={primary.id} call={primary} other={other} audio={audio} />}
+      {primary && (
+        <CallView
+          key={primary.id}
+          call={primary}
+          participants={calls.filter(c => c.parentId === primary.id && !isEnding(c))}
+          other={other}
+          otherCount={others.length}
+          audio={audio}
+        />
+      )}
+      {!primary && redial && <RedialView redial={redial} />}
+      {!primary && !redial && summary && <AfterCallView summary={summary} />}
     </SafeAreaView>
   );
 }
 
-function CallView({ call, other, audio }: { call: CallInfo; other?: CallInfo; audio: AudioState }) {
+type CallViewProps = {
+  call: CallInfo;
+  /** Birleştirilmiş görüşmedeki kişiler. */
+  participants: CallInfo[];
+  other?: CallInfo;
+  otherCount: number;
+  audio: AudioState;
+};
+
+function CallView({ call, participants, other, otherCount, audio }: CallViewProps) {
   const { colors } = useTheme();
   const { t } = useI18n();
   const [padOpen, setPadOpen] = useState(false);
   const [digits, setDigits] = useState('');
-  const recordingId = useRecordingCall();
-  const status = statusKey(call);
+  const status = other && call.state === 'ringing' ? 'incall.secondIncoming' : statusKey(call);
 
-  const nameOf = (c: CallInfo) => c.name || formatPhone(c.number) || t('incall.unknown');
+  const nameOf = (c: CallInfo) =>
+    c.name || formatPhone(c.number) || t(c.conference ? 'incall.conference' : 'incall.unknown');
 
   return (
     <>
-      <View style={styles.header}>
-        {other && (
-          <Text style={[styles.other, { color: colors.textSecondary }]}>
-            {t('incall.otherCall', { number: nameOf(other) })}
-          </Text>
-        )}
+      {other && <OtherCall call={other} name={nameOf(other)} canSwap={call.state === 'active'} />}
+      <View style={[styles.header, padOpen && styles.headerCompact]}>
         <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
           {nameOf(call)}
         </Text>
         {call.name !== '' && (
           <Text style={[styles.other, { color: colors.textSecondary }]}>{formatPhone(call.number)}</Text>
         )}
+        {participants.length > 0 && (
+          <Text style={[styles.participants, { color: colors.textSecondary }]} numberOfLines={3}>
+            {participants.map(nameOf).join(', ')}
+          </Text>
+        )}
         {status ? (
           <Text style={[styles.status, { color: colors.textSecondary }]}>{t(status)}</Text>
         ) : (
           <CallTimer connectTime={call.connectTime} />
-        )}
-        {recordingId !== null && (
-          <Text style={[styles.recording, { color: colors.callRed }]} accessibilityLabel={t('incall.recording')}>
-            ● REC
-          </Text>
         )}
         {padOpen && (
           <Text style={[styles.digits, { color: colors.textPrimary }]} numberOfLines={1} ellipsizeMode="head">
@@ -67,7 +90,9 @@ function CallView({ call, other, audio }: { call: CallInfo; other?: CallInfo; au
         )}
       </View>
 
-      {call.state === 'ringing' && <IncomingActions callId={call.id} />}
+      {call.state === 'ringing' && other && (
+        <IncomingActions call={call} other={other} otherName={nameOf(other)} canHoldOther={otherCount === 1} />
+      )}
       {call.state === 'select_account' && <SimChooser callId={call.id} />}
       {call.state !== 'ringing' && call.state !== 'select_account' && (
         <View style={styles.bottom}>
@@ -77,7 +102,6 @@ function CallView({ call, other, audio }: { call: CallInfo; other?: CallInfo; au
               <DtmfPad callId={call.id} onDigit={d => setDigits(prev => prev + d)} />
               <View style={styles.padActions}>
                 <SpeakerButton call={call} audio={audio} />
-                <EndButton call={call} />
                 <ControlButton
                   icon="ic_dialpad"
                   label={t('incall.hideKeypad')}
@@ -86,11 +110,12 @@ function CallView({ call, other, audio }: { call: CallInfo; other?: CallInfo; au
                   onPress={() => setPadOpen(false)}
                 />
               </View>
+              <EndSlider call={call} />
             </>
           ) : (
             <>
-              <CallControls call={call} audio={audio} recordingId={recordingId} onOpenPad={() => setPadOpen(true)} />
-              <EndButton call={call} />
+              <CallControls call={call} audio={audio} other={other} onOpenPad={() => setPadOpen(true)} />
+              <EndSlider call={call} />
             </>
           )}
         </View>
@@ -131,25 +156,14 @@ function SpeakerButton({ call, audio }: AudioProps) {
   );
 }
 
-/** Kaydı açar veya kapatır. Hata olursa native taraf bildirim gösterir; arama etkilenmez. */
-async function toggleRecording(callId: string, recording: boolean, askMicrophone: () => Promise<boolean>) {
-  if (recording) {
-    Recordings.stop(callId);
-  } else if (await askMicrophone()) {
-    await Recordings.start(callId);
-  }
-}
+type CallControlsProps = AudioProps & { other?: CallInfo; onOpenPad: () => void };
 
-type CallControlsProps = AudioProps & { recordingId: string | null; onOpenPad: () => void };
-
-function CallControls({ call, audio, recordingId, onOpenPad }: CallControlsProps) {
+function CallControls({ call, audio, other, onOpenPad }: CallControlsProps) {
   const { colors } = useTheme();
   const { t } = useI18n();
   const ending = isEnding(call);
   const held = call.state === 'holding';
   const connected = call.state === 'active' || held;
-  const recording = recordingId === call.id;
-  const askMicrophone = useMicrophonePermission();
 
   return (
     <View style={[styles.controls, { backgroundColor: colors.surface }]}>
@@ -175,14 +189,24 @@ function CallControls({ call, audio, recordingId, onOpenPad }: CallControlsProps
         disabled={!connected || !call.canHold}
         onPress={() => CallControl.hold(call.id, !held)}
       />
-      <ControlButton
-        icon="ic_record"
-        label={t('incall.record')}
-        selected={recording}
-        // Aynı anda tek kayıt yapılır: diğer arama kaydediliyorsa bu buton kapalıdır.
-        disabled={!connected || (recordingId !== null && !recording)}
-        onPress={() => toggleRecording(call.id, recording, askMicrophone).catch(() => undefined)}
-      />
+      {/* Hat en çok iki çağrı taşır: ikincisi varken eklemenin yerini birleştirme alır. */}
+      {other ? (
+        <ControlButton
+          icon="ic_merge"
+          label={t('incall.merge')}
+          selected={false}
+          disabled={call.state !== 'active' || other.state !== 'holding' || !call.canMerge}
+          onPress={() => CallControl.merge(call.id)}
+        />
+      ) : (
+        <ControlButton
+          icon="ic_add"
+          label={t('incall.addCall')}
+          selected={false}
+          disabled={!connected || !call.canHold}
+          onPress={CallControl.addCall}
+        />
+      )}
       {audio.supportedRoutes.includes('bluetooth') && (
         <ControlButton
           icon="ic_bluetooth"
@@ -204,6 +228,7 @@ type ControlButtonProps = {
   onPress: () => void;
 };
 
+/** Açık olan (hoparlör, Bluetooth, sessiz, beklet) yeşil görünür. */
 function ControlButton({ icon, label, selected, disabled, onPress }: ControlButtonProps) {
   const { colors } = useTheme();
   return (
@@ -213,8 +238,9 @@ function ControlButton({ icon, label, selected, disabled, onPress }: ControlButt
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.control, pressed && styles.pressed, disabled && styles.disabled]}>
-      <View style={[styles.controlIcon, selected && { backgroundColor: colors.accent }]}>
+      style={({ pressed }) => [styles.control, pressed && styles.pressed, disabled && styles.disabled]}
+    >
+      <View style={[styles.controlIcon, selected && { backgroundColor: colors.callGreen }]}>
         <Icon name={icon} color={selected ? colors.onAccent : colors.textPrimary} />
       </View>
       <Text style={[styles.controlLabel, { color: colors.textPrimary }]} numberOfLines={1}>
@@ -224,67 +250,33 @@ function ControlButton({ icon, label, selected, disabled, onPress }: ControlButt
   );
 }
 
-type RoundButtonProps = { icon: IconName; color: string; label: string; disabled?: boolean; onPress: () => void };
-
-function RoundButton({ icon, color, label, disabled, onPress }: RoundButtonProps) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.round,
-        { backgroundColor: color },
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}>
-      <Icon name={icon} color={colors.onAccent} size={34} />
-    </Pressable>
-  );
+function EndSlider({ call }: { call: CallInfo }) {
+  const { id } = call;
+  const end = useCallback(() => CallControl.hangup(id), [id]);
+  return <SlideToEnd disabled={isEnding(call)} onEnd={end} />;
 }
 
-function EndButton({ call }: { call: CallInfo }) {
+/** Arkadaki çağrı. Bekliyorsa "Geç" ona döner; sistem şu ankini beklemeye alır. */
+function OtherCall({ call, name, canSwap }: { call: CallInfo; name: string; canSwap: boolean }) {
   const { colors } = useTheme();
   const { t } = useI18n();
+  const held = call.state === 'holding';
   return (
-    <View style={styles.end}>
-      <RoundButton
-        icon="ic_call_end"
-        color={colors.callRed}
-        label={t('incall.end')}
-        disabled={isEnding(call)}
-        onPress={() => CallControl.hangup(call.id)}
-      />
-    </View>
-  );
-}
-
-function IncomingActions({ callId }: { callId: string }) {
-  const { colors } = useTheme();
-  const { t } = useI18n();
-  const label = [styles.controlLabel, { color: colors.textPrimary }];
-  return (
-    <View style={styles.incoming}>
-      <View style={styles.incomingItem}>
-        <RoundButton
-          icon="ic_call"
-          color={colors.callGreen}
-          label={t('incall.answer')}
-          onPress={() => CallControl.answer(callId)}
-        />
-        <Text style={label}>{t('incall.answer')}</Text>
-      </View>
-      <View style={styles.incomingItem}>
-        <RoundButton
-          icon="ic_call_end"
-          color={colors.callRed}
-          label={t('incall.decline')}
-          onPress={() => CallControl.reject(callId)}
-        />
-        <Text style={label}>{t('incall.decline')}</Text>
-      </View>
+    <View style={[styles.otherCall, { backgroundColor: colors.surface }]}>
+      <Icon name={held ? 'ic_pause' : 'ic_call'} color={colors.textSecondary} size={20} />
+      <Text style={[styles.otherName, { color: colors.textPrimary }]} numberOfLines={1}>
+        {t(held ? 'incall.held' : 'incall.onCall', { name })}
+      </Text>
+      {held && canSwap && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('incall.swap')}, ${name}`}
+          onPress={() => CallControl.hold(call.id, false)}
+          style={styles.swap}
+        >
+          <Text style={[styles.swapText, { color: colors.accent }]}>{t('incall.swap')}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -308,7 +300,8 @@ function SimChooser({ callId }: { callId: string }) {
           key={account.id}
           accessibilityRole="button"
           onPress={() => CallControl.selectPhoneAccount(callId, account.id)}
-          style={({ pressed }) => [styles.sim, { backgroundColor: colors.surface }, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.sim, { backgroundColor: colors.surface }, pressed && styles.pressed]}
+        >
           <Text style={[styles.simLabel, { color: colors.textPrimary }]}>{account.label}</Text>
         </Pressable>
       ))}
@@ -327,22 +320,32 @@ function SimChooser({ callId }: { callId: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 20 },
   header: { flex: 1, alignItems: 'center', paddingTop: 56, gap: 8 },
+  headerCompact: { paddingTop: 16, gap: 4 },
   other: { fontSize: 14 },
+  participants: { fontSize: 16, textAlign: 'center' },
+  otherCall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 52,
+    borderRadius: 20,
+    marginTop: 12,
+    paddingLeft: 18,
+  },
+  otherName: { flex: 1, fontSize: 15 },
+  swap: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 18 },
+  swapText: { fontSize: 16, fontWeight: '600' },
   name: { fontSize: 34, fontWeight: '600' },
   status: { fontSize: 18 },
   timer: { fontVariant: ['tabular-nums'] },
-  recording: { fontSize: 14, fontWeight: '600' },
   digits: { fontSize: 28, marginTop: 8 },
   bottom: { gap: 16, paddingBottom: 32 },
   controls: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 28, paddingVertical: 12 },
   control: { width: '33.33%', alignItems: 'center', gap: 4, paddingVertical: 10 },
   controlIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   controlLabel: { fontSize: 14 },
-  round: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
-  padActions: { flexDirection: 'row', alignItems: 'center' },
-  end: { flexGrow: 1, alignItems: 'center', paddingTop: 8 },
-  incoming: { flexDirection: 'row', justifyContent: 'space-around', paddingBottom: 72 },
-  incomingItem: { alignItems: 'center', gap: 10 },
+  padActions: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  end: { alignItems: 'center', paddingTop: 8 },
   sim: { borderRadius: 20, paddingVertical: 18, paddingHorizontal: 20 },
   simLabel: { fontSize: 18 },
   pressed: { opacity: 0.6 },

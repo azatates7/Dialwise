@@ -16,6 +16,32 @@ export type CallInfo = {
   /** Görüşmenin bağlandığı an (epoch ms). Bağlanmadıysa 0. */
   connectTime: number;
   canHold: boolean;
+  /** SMS gönderilerek reddedilebilir mi. */
+  canText: boolean;
+  /** Bekleyen aramayla birleştirilebilir mi. */
+  canMerge: boolean;
+  /** Birleştirilmiş görüşme; numarası boştur. */
+  conference: boolean;
+  /** İçinde olduğu birleştirilmiş görüşmenin id'si; yoksa boş. */
+  parentId: string;
+};
+
+/** Az önce biten görüşme; arama sonu ekranı için. duration saniye. */
+export type CallSummary = {
+  number: string;
+  name: string;
+  duration: number;
+};
+
+/** Meşgul çıkan numaranın yeniden aranması. */
+export type RedialInfo = {
+  number: string;
+  name: string;
+  /** Yapılacak deneme (1'den başlar) ve toplam hak. */
+  attempt: number;
+  attempts: number;
+  /** Aranacağı an (epoch ms). */
+  dueAt: number;
 };
 
 /** route ve supportedRoutes: 'earpiece' | 'speaker' | 'bluetooth' | 'wired' */
@@ -34,8 +60,18 @@ export interface Spec extends TurboModule {
   /** accountId null ise sistemin varsayılan SIM'i kullanılır. */
   placeCall(number: string, accountId: string | null): Promise<void>;
   answer(callId: string): void;
+  /** Süren görüşmeyi bitirip çalan aramayı cevaplar. */
+  endAndAnswer(callId: string): void;
   reject(callId: string): void;
+  /** Reddeder ve arayana SMS gönderir. SMS'i sistem gönderir, uygulamanın SMS izni yoktur. */
+  rejectWithMessage(callId: string, message: string): void;
   hangup(callId: string): void;
+  /** İkinci arama için uygulamanın tuş takımını açar; kilitliyse önce kilit açtırılır. Sistem süren görüşmeyi bekletir. */
+  addCall(): void;
+  /** Süren görüşmeyi bekleyenle birleştirir. */
+  merge(callId: string): void;
+  /** Görüşme ekranına döner. */
+  showInCall(): void;
   hold(callId: string, on: boolean): void;
   /** Çağrı 'select_account' durumundayken SIM seçimi. */
   selectPhoneAccount(callId: string, accountId: string): void;
@@ -50,11 +86,23 @@ export interface Spec extends TurboModule {
   formatNumber(number: string): string;
   getActiveCalls(): ReadonlyArray<CallInfo>;
   getAudioState(): AudioState;
+  /** Arama sonu ekranında gösterilecek görüşme; yoksa null. */
+  getCallSummary(): CallSummary | null;
+  /** Arama sonu ekranını (InCallActivity) kapatır. */
+  closeCallSummary(): void;
+  /** Bekleyen yeniden arama; yoksa null. */
+  getRedial(): RedialInfo | null;
+  redialNow(): void;
+  cancelRedial(): void;
+  /** Telefon kilitli mi (arama ekranı kilidin üstünde açılabilir). */
+  isLocked(): boolean;
   getPhoneAccounts(): Promise<ReadonlyArray<PhoneAccount>>;
 
   readonly onCallAdded: CodegenTypes.EventEmitter<CallInfo>;
   readonly onCallStateChanged: CodegenTypes.EventEmitter<CallInfo>;
   readonly onCallRemoved: CodegenTypes.EventEmitter<string>;
+  readonly onCallSummary: CodegenTypes.EventEmitter<CallSummary>;
+  readonly onRedial: CodegenTypes.EventEmitter<RedialInfo>;
   readonly onAudioStateChanged: CodegenTypes.EventEmitter<AudioState>;
 }
 

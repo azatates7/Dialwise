@@ -53,8 +53,12 @@ object RecordingNotifications {
     fun showFailed(context: Context) =
         alert(context, R.string.recording_failed_title, R.string.recording_failed_text, null)
 
-    fun showSilenced(context: Context) =
-        alert(context, R.string.recording_silenced_title, R.string.recording_silenced_text, null)
+    fun showSilenced(context: Context, silence: String) = alert(
+        context,
+        R.string.recording_silenced_title,
+        if (silence == Silence.BLOCKED) R.string.recording_silenced_text else R.string.recording_empty_text,
+        null,
+    )
 
     fun showPermissionNeeded(context: Context) = alert(
         context,

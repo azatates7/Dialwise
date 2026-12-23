@@ -1,40 +1,54 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { SectionList, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { NavigationProp, useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { RootStackParamList } from '../../app/navigation';
 import { CallLogNotice } from '../../components/CallLogNotice';
 import { CallRow } from '../../components/CallRow';
 import { FilterChip } from '../../components/FilterChip';
 import { Header } from '../../components/Header';
+import { IconButton } from '../../components/IconButton';
 import { SearchField } from '../../components/SearchField';
 import { Separator } from '../../components/Separator';
-import { useCallLog } from '../../hooks/UseCallLog';
+import { useCallDeletion } from '../../hooks/UseCallDeletion';
+import { CallFilter, useCallLog } from '../../hooks/UseCallLog';
 import { usePhoneActions } from '../../hooks/UsePhoneActions';
-import { useI18n } from '../../i18n';
+import { TKey, useI18n } from '../../i18n';
 import { CallLog, CallLogEntry } from '../../native/CallLog';
 import { useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
 import { groupByDay, searchCalls } from './callLogView';
 
+const FILTERS: [CallFilter | undefined, TKey][] = [
+  [undefined, 'recents.all'],
+  ['missed', 'recents.missed'],
+  ['incoming', 'call.type.incoming'],
+  ['outgoing', 'call.type.outgoing'],
+];
+const NONE: ReadonlySet<number> = new Set();
+
 export function RecentsScreen() {
   const { colors } = useTheme();
   const { t, lang } = useI18n();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  const [missedOnly, setMissedOnly] = useState(false);
+  const [filter, setFilter] = useState<CallFilter | undefined>(undefined);
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const { status, entries, hasMore, loadMore, reload, requestPermission } = useCallLog({ missedOnly });
+  const { status, entries, hasMore, loadMore, reload, requestPermission } = useCallLog({ type: filter });
   const { call, message } = usePhoneActions();
   const { swipeActions } = useSettings();
   // null: arama kapalı.
   const [query, setQuery] = useState<string | null>(null);
   const searching = query !== null && query.trim() !== '';
+  const deleteCalls = useCallDeletion();
+  const [selected, setSelected] = useState(NONE);
+  /** Tümü seçiliyse seçime sonradan yüklenen satırlar da girer. */
+  const [allSelected, setAllSelected] = useState(false);
 
-  // Arama yüklenmiş satırlarda yapılır; geçmişin kalanı arama sırasında sayfa sayfa tamamlanır.
+  // Arama ve tümünü seçme yüklenmiş satırlarda çalışır; geçmişin kalanı o sırada sayfa sayfa tamamlanır.
   useEffect(() => {
-    if (searching && hasMore) {
+    if ((searching || allSelected) && hasMore) {
       loadMore();
     }
-  }, [searching, hasMore, entries.length, loadMore]);
+  }, [searching, allSelected, hasMore, entries.length, loadMore]);
 
   // Ekran açıkken gelen cevapsızlar da görülmüş sayılır; bu yüzden liste değişince yeniden çalışır.
   useFocusEffect(
@@ -45,13 +59,52 @@ export function RecentsScreen() {
     }, [entries]),
   );
 
+  const visible = useMemo(() => searchCalls(entries, query ?? ''), [entries, query]);
   const sections = useMemo(
-    () =>
-      groupByDay(searchCalls(entries, query ?? ''), new Date(), lang, {
-        today: t('common.today'),
-        yesterday: t('common.yesterday'),
-      }),
-    [entries, query, lang, t],
+    () => groupByDay(visible, new Date(), lang, { today: t('common.today'), yesterday: t('common.yesterday') }),
+    [visible, lang, t],
+  );
+
+  // Filtreyle gizlenen aramalar seçili kalıp yanlışlıkla silinmesin.
+  const selectedIds = useMemo(
+    () => visible.filter(e => allSelected || selected.has(e.id)).map(e => e.id),
+    [visible, selected, allSelected],
+  );
+  const selecting = selectedIds.length > 0;
+  const clearSelection = useCallback(() => {
+    setSelected(NONE);
+    setAllSelected(false);
+  }, []);
+  // "Tümü" yalnızca o anki sonuçlar içindir: arama değişince başka aramaları kapsamasın.
+  const search = (text: string | null) => {
+    clearSelection();
+    setQuery(text);
+  };
+  const toggleSelected = useCallback(
+    (id: number) => {
+      const next = new Set(selectedIds);
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+      setExpandedId(null);
+      setAllSelected(false);
+      setSelected(next);
+    },
+    [selectedIds],
+  );
+
+  // Seçim sürerken geri tuşu uygulamadan çıkmak yerine seçimi bırakır.
+  useFocusEffect(
+    useCallback(() => {
+      if (!selecting) {
+        return undefined;
+      }
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        clearSelection();
+        return true;
+      });
+      return () => sub.remove();
+    }, [selecting, clearSelection]),
   );
 
   const toggle = useCallback((id: number) => setExpandedId(prev => (prev === id ? null : id)), []);
@@ -62,22 +115,51 @@ export function RecentsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Header title={t('tabs.recents')} onSearch={() => setQuery('')} />
-      {query !== null && <SearchField value={query} onChange={setQuery} autoFocus onClose={() => setQuery(null)} />}
-      <View style={styles.filters}>
-        <FilterChip label={t('recents.all')} selected={!missedOnly} onPress={() => setMissedOnly(false)} />
-        <FilterChip label={t('recents.missed')} selected={missedOnly} onPress={() => setMissedOnly(true)} />
+      <Header title={t('tabs.recents')} onSearch={() => search('')} />
+      {query !== null && <SearchField value={query} onChange={search} autoFocus onClose={() => search(null)} />}
+      <View style={styles.bar}>
+        {selecting ? (
+          <>
+            <IconButton
+              icon="ic_close"
+              label={t('records.clearSelection')}
+              color={colors.textPrimary}
+              onPress={clearSelection}
+            />
+            <Text style={[styles.count, { color: colors.textPrimary }]}>
+              {t('records.selected', { count: selectedIds.length })}
+            </Text>
+            <FilterChip label={t('recents.selectAll')} selected={allSelected} onPress={() => setAllSelected(true)} />
+            {/* Tümü seçilirken geçmişin kalanı hâlâ yükleniyorsa silme beklenir. */}
+            {!(allSelected && hasMore) && (
+              <IconButton
+                icon="ic_delete"
+                label={t('records.delete')}
+                color={colors.callRed}
+                onPress={() => deleteCalls(selectedIds, clearSelection)}
+              />
+            )}
+          </>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+            {FILTERS.map(([type, label]) => (
+              <FilterChip key={label} label={t(label)} selected={filter === type} onPress={() => setFilter(type)} />
+            ))}
+          </ScrollView>
+        )}
       </View>
       <SectionList
         sections={sections}
         keyExtractor={item => String(item.id)}
-        extraData={expandedId}
+        extraData={[expandedId, selectedIds]}
         renderItem={({ item }) => (
           <CallRow
             entry={item}
-            expanded={item.id === expandedId}
-            swipeEnabled={swipeActions}
+            expanded={!selecting && item.id === expandedId}
+            selected={selecting ? allSelected || selected.has(item.id) : null}
+            swipeEnabled={swipeActions && !selecting}
             onToggle={toggle}
+            onSelect={toggleSelected}
             onCall={call}
             onMessage={message}
             onDetails={openDetails}
@@ -92,7 +174,9 @@ export function RecentsScreen() {
         ListEmptyComponent={
           <CallLogNotice
             status={status}
-            emptyText={t(searching ? 'common.noResults' : missedOnly ? 'recents.emptyMissed' : 'recents.empty')}
+            emptyText={t(
+              searching ? 'common.noResults' : filter === 'missed' ? 'recents.emptyMissed' : 'recents.empty',
+            )}
             onAllow={requestPermission}
             onRetry={reload}
           />
@@ -108,7 +192,9 @@ export function RecentsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingVertical: 8 },
+  bar: { flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 8 },
+  filters: { alignItems: 'center', gap: 8, paddingHorizontal: 12 },
+  count: { flex: 1, fontSize: 17, fontWeight: '600' },
   list: { flexGrow: 1, paddingBottom: 16 },
   section: { fontSize: 14, fontWeight: '600', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6 },
 });

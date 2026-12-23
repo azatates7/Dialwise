@@ -4,10 +4,12 @@ import { NavigationProp, useNavigation } from '@react-navigation/native';
 import type { ContactDetailProps, RootStackParamList } from '../../app/navigation';
 import { Avatar } from '../../components/Avatar';
 import { CallLogNotice } from '../../components/CallLogNotice';
+import { CallNotes } from '../../components/CallNotes';
 import { HistoryRow } from '../../components/HistoryRow';
 import { IconButton } from '../../components/IconButton';
 import { Notice } from '../../components/Notice';
 import { RecordingRow } from '../../components/RecordingRow';
+import { useBlocking } from '../../hooks/UseBlocking';
 import { useCallLog } from '../../hooks/UseCallLog';
 import { usePhoneActions } from '../../hooks/UsePhoneActions';
 import { useRecordingActions } from '../../hooks/UseRecordingActions';
@@ -15,6 +17,7 @@ import { useRecordings } from '../../hooks/UseRecordings';
 import { useI18n } from '../../i18n';
 import { formatPhone } from '../../native/CallControl';
 import { ContactDetail, Contacts } from '../../native/Contacts';
+import { useBlockedAmong } from '../../store/blockedNumbers';
 import { useContacts } from '../../store/contacts';
 import { useTheme } from '../../theme';
 
@@ -54,6 +57,8 @@ function Detail({ contact }: { contact: ContactDetail }) {
   const { t } = useI18n();
   const { call, message, editContact } = usePhoneActions();
   const numbers = useMemo(() => contact.numbers.map(n => n.number), [contact]);
+  const blocked = useBlockedAmong(numbers);
+  const { block, unblock } = useBlocking();
   const { status, entries, loadMore, reload, requestPermission } = useCallLog({ numbers });
 
   return (
@@ -71,7 +76,8 @@ function Detail({ contact }: { contact: ContactDetail }) {
               accessibilityRole="button"
               accessibilityLabel={t('contacts.edit')}
               onPress={() => editContact(contact.id)}
-              style={styles.edit}>
+              style={styles.edit}
+            >
               <Text style={[styles.editText, { color: colors.accent }]}>{t('contacts.edit')}</Text>
             </Pressable>
           </View>
@@ -79,27 +85,41 @@ function Detail({ contact }: { contact: ContactDetail }) {
             {contact.numbers.length === 0 && (
               <Text style={[styles.noNumber, { color: colors.textSecondary }]}>{t('contacts.noNumber')}</Text>
             )}
-            {contact.numbers.map(({ number, label }) => (
-              <View key={number} style={styles.numberRow}>
-                <View style={styles.numberTexts}>
-                  <Text style={[styles.number, { color: colors.textPrimary }]}>{formatPhone(number)}</Text>
-                  <Text style={{ color: colors.textSecondary }}>{label}</Text>
+            {contact.numbers.map(({ number, label }) => {
+              const isBlocked = blocked.has(number);
+              return (
+                <View key={number} style={styles.numberRow}>
+                  <View style={styles.numberTexts}>
+                    <Text style={[styles.number, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
+                      {formatPhone(number)}
+                    </Text>
+                    <Text style={{ color: isBlocked ? colors.callRed : colors.textSecondary }}>
+                      {isBlocked ? `${label} · ${t('blocked.state')}` : label}
+                    </Text>
+                  </View>
+                  <IconButton
+                    icon="ic_block"
+                    label={`${t(isBlocked ? 'blocked.unblock' : 'blocked.block')}, ${number}`}
+                    color={isBlocked ? colors.callRed : colors.textSecondary}
+                    onPress={() => (isBlocked ? unblock(number) : block(number, contact.name))}
+                  />
+                  <IconButton
+                    icon="ic_call"
+                    label={`${t('call.call')}, ${number}`}
+                    color={colors.callGreen}
+                    onPress={() => call(number)}
+                  />
+                  <IconButton
+                    icon="ic_message"
+                    label={`${t('call.message')}, ${number}`}
+                    color={colors.accent}
+                    onPress={() => message(number)}
+                  />
                 </View>
-                <IconButton
-                  icon="ic_call"
-                  label={`${t('call.call')}, ${number}`}
-                  color={colors.callGreen}
-                  onPress={() => call(number)}
-                />
-                <IconButton
-                  icon="ic_message"
-                  label={`${t('call.message')}, ${number}`}
-                  color={colors.accent}
-                  onPress={() => message(number)}
-                />
-              </View>
-            ))}
+              );
+            })}
           </View>
+          <CallNotes numbers={numbers} />
           <ContactRecordings name={contact.name} numbers={numbers} />
           <Text style={[styles.section, { color: colors.textSecondary }]}>{t('contacts.history')}</Text>
         </>
@@ -148,7 +168,8 @@ function ContactRecordings({ name, numbers }: { name: string; numbers: string[] 
           accessibilityRole="button"
           accessibilityLabel={t('records.showAll')}
           onPress={() => navigation.navigate('Records', { numbers, title: name })}
-          style={[styles.showAll, { backgroundColor: colors.surface }]}>
+          style={[styles.showAll, { backgroundColor: colors.surface }]}
+        >
           <Text style={[styles.editText, { color: colors.accent }]}>{t('records.showAll')}</Text>
         </Pressable>
       )}

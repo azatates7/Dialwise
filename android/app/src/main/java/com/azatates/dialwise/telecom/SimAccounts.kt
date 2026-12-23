@@ -2,12 +2,14 @@ package com.azatates.dialwise.telecom
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import androidx.core.content.ContextCompat
+import com.azatates.dialwise.modules.AppSettingsModule
 
 /** Arama yapılabilen SIM'ler. */
 object SimAccounts {
@@ -32,5 +34,22 @@ object SimAccounts {
         } catch (_: SecurityException) {
             emptyList()
         }
+    }
+
+    /** Ayarlar'da seçilen SIM; seçim yoksa ve tek SIM varsa o. null: sistem karar verir. */
+    fun preferred(context: Context): PhoneAccountHandle? {
+        val accounts = list(context)
+        val chosen = AppSettingsModule.json(context).optString("defaultSim")
+        return accounts.firstOrNull { format(it) == chosen } ?: accounts.singleOrNull()
+    }
+
+    /** PhoneAccountHandle → "paket/sınıf|id" */
+    fun format(handle: PhoneAccountHandle): String = "${handle.componentName.flattenToString()}|${handle.id}"
+
+    fun parse(value: String): PhoneAccountHandle? {
+        val separator = value.indexOf('|')
+        if (separator <= 0) return null
+        val component = ComponentName.unflattenFromString(value.substring(0, separator)) ?: return null
+        return PhoneAccountHandle(component, value.substring(separator + 1))
     }
 }

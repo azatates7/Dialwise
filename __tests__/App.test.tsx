@@ -51,6 +51,43 @@ it('varsayılan uygulama değilken onboarding gösterir', async () => {
   expect(texts()).toContain('Set as your phone app');
 });
 
+it('görüşme sürerken "Görüşmeye dön" görünür; tel: bağlantısı açık ekranı kapatıp tuş takımına döner', async () => {
+  control.getActiveCalls.mockReturnValue([
+    {
+      id: 'call-1',
+      number: '+905550000000',
+      name: 'Ali',
+      state: 'active',
+      direction: 'outgoing',
+      connectTime: Date.now(),
+      canHold: true,
+      canText: false,
+      canMerge: false,
+      conference: false,
+      parentId: '',
+    },
+  ]);
+  const listen = jest.spyOn(Linking, 'addEventListener');
+  await render();
+  await press('Return to call');
+  expect(control.showInCall).toHaveBeenCalledTimes(1);
+  await press('More options');
+  await press('Settings');
+  expect(texts()).toContain('Speed dial');
+  const open = listen.mock.calls.find(([type]) => type === 'url')?.[1];
+  await act(async () => {
+    open?.({ url: 'tel:' });
+  });
+  expect(texts()).not.toContain('Speed dial');
+  expect(tree.root.findAllByType(TextInput)).toHaveLength(1);
+  control.getActiveCalls.mockReturnValue([]);
+});
+
+it('görüşme yokken "Görüşmeye dön" görünmez', async () => {
+  await render();
+  expect(texts()).not.toContain('Return to call');
+});
+
 describe('Tuş takımı', () => {
   it('numara yazılır, silinir ve aranır', async () => {
     await render();
@@ -157,7 +194,10 @@ it('Ayarlar menüden açılır ve seçim kaydedilir', async () => {
   await press('More options');
   await press('Settings');
   await press('Keypad tones');
-  expect(NativeAppSettings.setString).toHaveBeenLastCalledWith('settings', expect.stringContaining('"keypadTones":false'));
+  expect(NativeAppSettings.setString).toHaveBeenLastCalledWith(
+    'settings',
+    expect.stringContaining('"keypadTones":false'),
+  );
 });
 
 describe('Dil ayarı', () => {
@@ -172,7 +212,10 @@ describe('Dil ayarı', () => {
     await press('Settings');
     await press('Türkçe');
     expect(texts()).toContain('Tuş takımı sesleri');
-    expect(NativeAppSettings.setString).toHaveBeenLastCalledWith('settings', expect.stringContaining('"language":"tr"'));
+    expect(NativeAppSettings.setString).toHaveBeenLastCalledWith(
+      'settings',
+      expect.stringContaining('"language":"tr"'),
+    );
     await press('Telefonun dili');
     expect(texts()).toContain('Keypad tones');
   });
@@ -187,7 +230,18 @@ const swipe = (from: ReactTestRenderer.ReactTestInstance, dx: number) => {
       indexOfSingleActiveTouch: 0,
       mostRecentTimeStamp: time,
       touchBank: [
-        { touchActive: true, startPageX: 0, startPageY: 0, startTimeStamp: 1, currentPageX: x, currentPageY: 0, currentTimeStamp: time, previousPageX: 0, previousPageY: 0, previousTimeStamp: 1 },
+        {
+          touchActive: true,
+          startPageX: 0,
+          startPageY: 0,
+          startTimeStamp: 1,
+          currentPageX: x,
+          currentPageY: 0,
+          currentTimeStamp: time,
+          previousPageX: 0,
+          previousPageY: 0,
+          previousTimeStamp: 1,
+        },
       ],
     },
   });
@@ -255,7 +309,10 @@ describe('Kaydırma', () => {
     await render();
     await goTo('Contacts');
     const lists = tree.root.findAll(
-      n => typeof n.type === 'string' && typeof n.props.onScroll === 'function' && n.findAll(x => x.props.accessibilityLabel === 'Tek').length > 0,
+      n =>
+        typeof n.type === 'string' &&
+        typeof n.props.onScroll === 'function' &&
+        n.findAll(x => x.props.accessibilityLabel === 'Tek').length > 0,
     );
     const highlighted = () =>
       tree.root

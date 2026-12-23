@@ -3,6 +3,8 @@ package com.azatates.dialwise.telecom
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
+import com.azatates.dialwise.followup.FollowUps
 import com.azatates.dialwise.recording.RecordingController
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -16,15 +18,31 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 class InCallActivity : ReactActivity() {
 
     private val listener = object : CallManager.Listener {
-        override fun onCallAdded(info: CallInfo) = Unit
+        override fun onCallAdded(info: CallInfo) = keepScreenOn(false)
         override fun onCallStateChanged(info: CallInfo) = Unit
         override fun onAudioStateChanged(audio: AudioInfo) = Unit
         override fun onCallRemoved(id: String) {
-            if (CallManager.activeCalls().isEmpty()) {
-                finish()
+            if (CallManager.activeCalls().isNotEmpty()) return
+            val ended = CallManager.lastEnded
+            when {
+                ended == null -> finish()
+                visible && Redial.scheduleAfter(this@InCallActivity, ended) -> Unit
+                wantsSummary(ended) -> CallManager.showSummary(ended)
+                else -> finish()
             }
         }
+
+        override fun onSummaryChanged(call: EndedCall?) {
+            if (call == null && CallManager.activeCalls().isEmpty()) finish()
+        }
+
+        override fun onRedialChanged(plan: RedialPlan?) {
+            keepScreenOn(plan != null)
+            if (plan == null && CallManager.activeCalls().isEmpty()) finish()
+        }
     }
+
+    private var visible = false
 
     override fun getMainComponentName(): String = COMPONENT_NAME
 
@@ -48,8 +66,30 @@ class InCallActivity : ReactActivity() {
 
     override fun onResume() {
         super.onResume()
+        visible = true
         RecordingController.onInCallVisible()
     }
+
+    override fun onPause() {
+        visible = false
+        super.onPause()
+    }
+
+    /** Geri sayım sırasında ekrandan çıkmak yeniden aramaktan vazgeçmektir. */
+    override fun onStop() {
+        super.onStop()
+        if (CallManager.redial != null) Redial.cancel()
+    }
+
+    private fun keepScreenOn(on: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (on) window.addFlags(flag) else window.clearFlags(flag)
+    }
+
+    /** Görüşme yapıldıysa ve ekran açıksa kapanmadan önce not ve hatırlatma sunulur. */
+    private fun wantsSummary(call: EndedCall): Boolean =
+        visible && call.durationMs > 0 && call.number.isNotEmpty() && FollowUps.afterCallNoteOn(this) &&
+            !EmergencyNumbers.contains(this, call.number)
 
     override fun onDestroy() {
         CallManager.removeListener(listener)

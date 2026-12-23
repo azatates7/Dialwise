@@ -17,9 +17,14 @@ const PRIORITY: Record<string, number> = {
 
 const priority = (call: CallInfo) => PRIORITY[call.state] ?? 4;
 
+/** Birleştirilmiş görüşmenin katılımcıları ayrı çağrı sayılmaz. */
+export function topCalls(calls: readonly CallInfo[]): CallInfo[] {
+  return calls.filter(c => !calls.some(parent => parent.id === c.parentId));
+}
+
 /** Öne çıkan çağrı ve varsa arkada kalan diğer canlı çağrı. */
 export function pickCalls(calls: readonly CallInfo[]): { primary?: CallInfo; other?: CallInfo } {
-  const sorted = [...calls].sort((a, b) => priority(a) - priority(b));
+  const sorted = topCalls(calls).sort((a, b) => priority(a) - priority(b));
   return { primary: sorted[0], other: sorted.slice(1).find(c => !isEnding(c)) };
 }
 

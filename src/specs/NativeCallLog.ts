@@ -2,7 +2,7 @@ import type { CodegenTypes, TurboModule } from 'react-native';
 import { TurboModuleRegistry } from 'react-native';
 
 export type CallLogQuery = {
-  /** 'missed' ise yalnızca cevapsız aramalar. Verilmezse tümü. */
+  /** 'missed' | 'incoming' (reddedilenler dahil) | 'outgoing'. Verilmezse tümü. */
   type?: string;
   /** Yalnızca bu numaralarla yapılan aramalar (bir kişinin tüm numaraları olabilir). */
   numbers?: ReadonlyArray<string>;
@@ -30,6 +30,8 @@ export type CallLogEntry = {
 
 export interface Spec extends TurboModule {
   query(options: CallLogQuery): Promise<ReadonlyArray<CallLogEntry>>;
+  /** Aramaları telefonun geçmişinden kalıcı olarak siler. */
+  remove(ids: ReadonlyArray<number>): Promise<void>;
   /** Cevapsız arama bildirimini kaldırır ve aramaları görüldü sayar. Varsayılan telefon uygulaması değilse etkisizdir. */
   markMissedAsRead(): void;
 

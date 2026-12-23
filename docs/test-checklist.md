@@ -12,6 +12,8 @@ Gerçek cihazda elle yapılır. Geçen maddeyi cihaz modeli ve Android sürümü
 - [ ] Görüşmede tuş takımı: ton gidiyor, küçük ekranda taşma yok
 - [ ] Çift SIM, varsayılan SIM yok: SIM seçimi çıkıyor
 - [ ] Bluetooth bağlıyken buton görünüyor ve ses geçiyor
+- [ ] "Görüşmede Bluetooth'u otomatik kapat" açıkken: gelen ve giden aramada ses telefondan geliyor, telefonun Bluetooth'u ve cihaz bağlantısı açık kalıyor, görüşme bitince müzik Bluetooth'tan sürüyor
+- [ ] Aynı ayar açıkken panelden Bluetooth seçilince ses Bluetooth'a geçiyor ve orada kalıyor
 - [ ] Görüşme ekranındaki ikonlar release derlemesinde de görünüyor
 - [ ] TR/EN ve aydınlık/karanlık: uygulama adı, bildirimler, görüşme ekranı
 - [ ] Açılışta yanlış renkte ekran yanıp sönmüyor
@@ -50,7 +52,7 @@ Gerçek cihazda elle yapılır. Geçen maddeyi cihaz modeli ve Android sürümü
 ## Faz 4
 
 - [ ] **Önce bunu dene:** kayıtta ses var mı, yoksa sessiz mi? Ahize ve hoparlörle dene, sonucu `docs/existing-recorder.md` tablosuna yaz
-- [ ] Gelen ve giden aramada Kayıt butonu dosya oluşturuyor, süre doğru
+- [ ] Otomatik kayıt açıkken gelen ve giden arama kendiliğinden kaydediliyor, süre doğru; görüşme panelinde kayıt alanı yok
 - [ ] Mikrofon izni ilk kayıtta isteniyor; reddedilince arama sürüyor
 - [ ] Beklet / devam et sırasında kayıt kopmuyor
 - [ ] Kayıt sürerken "● REC" ve bildirimde "● Kaydediliyor" görünüyor
@@ -93,3 +95,42 @@ Gerçek cihazda elle yapılır. Geçen maddeyi cihaz modeli ve Android sürümü
 - [ ] Çift SIM'de seçim eskisi gibi çalışıyor
 - [ ] Yeni kurulumda kaydırarak arama ve mesaj açık geliyor
 - [ ] Ayarlar → Hakkında → Sürüm 2.0 gösteriyor
+
+## Numara engelleme
+
+- [ ] Kişi detayında 🚫 simgesi numaranın sağında, arama ve mesaj simgelerinin solunda; dokununca onay soruyor, engelliyken kırmızı
+- [ ] Engellenen numaradan gelen arama çalmıyor, SMS gelmiyor (uygulama kapalıyken de); aramalar Son aramalar'da "Engellenen" görünüyor
+- [ ] `0555…` olarak engellenen numara `+90555…` ile arayınca da engelleniyor
+- [ ] Ayarlar → Engellenen numaralar: kişi detayından engellenen numara listede; yeni numara eklenip siliniyor
+- [ ] Listeden silinen numara yeniden arayabiliyor
+- [ ] Varsayılan uygulama değilken "Varsayılan yap" sunuluyor
+
+## İkinci arama, ret mesajı, hızlı arama, arama sonrası
+
+- [ ] Görüşürken ikinci arama: "Beklet ve cevapla" ilkini bekletiyor, "Geç" ile iki arama arasında geçiliyor
+- [ ] Arama ekle: tuş takımı açılıyor (kilitliyken önce kilit soruluyor), ikinci arama başlayınca ilki beklemeye geçiyor, "Geç" çalışıyor
+- [ ] Birleştir: üç kişi birbirini duyuyor, ekranda "Konferans" ve kişiler yazıyor; biri kapatınca diğeriyle görüşme sürüyor; kapatma kaydırması tümünü bitiriyor
+- [ ] Birleştirme sonrası ikinci arama, bekletme ve kayıt hata vermiyor
+- [ ] Arama eklemekten vazgeçince "Görüşmeye dön" görüşme ekranını açıyor
+- [ ] Kapatma: dokunmak veya yarım kaydırmak görüşmeyi kesmiyor, sonuna kadar kaydırmak bitiriyor; TalkBack'te çift dokunma bitiriyor
+- [ ] Gelen arama ekranı mor-mavi geçişli görünüyor; Mesaj gönder hazır mesajları ve Diğer alanını açıyor, klavye alanı kapatmıyor
+- [ ] "Sonlandır ve cevapla" ilkini bitirip ikinciyi açıyor; "Reddet" görüşmeyi kesmiyor
+- [ ] Mesajla reddet: SMS karşıya ulaşıyor (hazır mesaj ve kendi mesajı, kilit ekranında da)
+- [ ] Hızlı arama: atanan tuşa uzun basınca arıyor; atanmamış tuşta ve numara yazarken yalnızca rakam yazılıyor
+- [ ] Reddedilen kişiyle hiç görüşülmezse yaklaşık 30 dakika sonra "… dakika önce aradı, dönüş yapılmadı" bildirimi geliyor; kayıtlı değilse numara yazıyor
+- [ ] Bu sürede kişi yeniden ararsa veya aranırsa (başka numarasından da) bildirim gelmiyor
+- [ ] Bildirimdeki "Ara" ve "Mesaj" doğru numarayı açıyor
+- [ ] Görüşme bitince not ekranı açılıyor, dokunulmazsa 8 saniyede kapanıyor; not kişi detayında görünüyor
+- [ ] Kurulan geri arama hatırlatması, telefon yeniden başlatılsa da geliyor
+
+## Geçmiş, arayan bilgisi, yeniden arama, susturma
+
+- [ ] Ahizeyle görüşürken telefon kulağa yaklaşınca ekran kapanıyor, uzaklaşınca açılıyor; hoparlör ve Bluetooth'ta kapanmıyor, görüşme bitince ekran normal çalışıyor
+- [ ] Son aramalar: Gelen (reddedilenler dahil), Giden ve Cevapsız filtreleri doğru; isim ve numarayla arama tüm geçmişi buluyor
+- [ ] Basılı tutunca seçim başlıyor; tek, çoklu ve "Tümünü seç" ile silinen aramalar telefonun geçmişinden de kalkıyor, ses kayıtları duruyor
+- [ ] Gelen aramada fotoğraf, son görüşme ve not doğru; telefon kilitliyken not yalnızca ayar açıksa görünüyor
+- [ ] Çalarken kapatma tuşu zili susturuyor, arama sürüyor
+- [ ] "Ters çevirince zili sustur" açıkken: masadan alınıp yüz üstü konunca zil susuyor; zaten yüz üstü duran telefon çalmaya devam ediyor; kapalıyken etkisiz
+- [ ] "Sık arananları göster" açıkken kişiler doğru sırada, dokununca arıyor, basılı tutunca kişi açılıyor; harf dizini doğru yere atlıyor
+- [ ] "Meşgulse yeniden ara": meşgul hatta geri sayım çıkıyor, seçilen aralık ve sayıya uyuyor; Vazgeç, geri tuşu ve ekrandan çıkmak durduruyor; cevapsız veya reddedilen aramada başlamıyor
+- [ ] APK elle yüklendiğinde engelleme sonrası ilk ekrandaki adımlar doğru; "Uygulama bilgisini aç" doğru sayfayı açıyor

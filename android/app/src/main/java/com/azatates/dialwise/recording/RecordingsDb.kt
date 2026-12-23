@@ -18,7 +18,19 @@ data class NewRecording(
     val durationMs: Long,
     val sizeBytes: Long,
     val phoneAccount: String?,
+    val silence: String,
 )
+
+/** Kayıtta neden ses olmadığı. */
+object Silence {
+    const val NONE = ""
+
+    /** Android, görüşme boyunca mikrofonu uygulamaya kapattı. */
+    const val BLOCKED = "blocked"
+
+    /** Mikrofon kapatılmadı ama hiç ses gelmedi. */
+    const val EMPTY = "empty"
+}
 
 /** Bir aramanın kaydını bulmak için. */
 class RecordedCalls(private val byCallLogId: Map<Long, Long>, private val unmatched: List<StoredRecording>) {
@@ -39,6 +51,7 @@ data class StoredRecording(
     val durationMs: Long,
     val sizeBytes: Long,
     val callLogId: Long?,
+    val silence: String,
 )
 
 /** Kayıt bilgileri ve otomatik kayıt için seçilen kişiler (AGENTS.md Bölüm 7). */
@@ -61,7 +74,8 @@ class RecordingsDb private constructor(context: Context) :
               size_bytes      INTEGER,
               call_log_id     INTEGER,
               phone_account   TEXT,
-              created_at      INTEGER NOT NULL
+              created_at      INTEGER NOT NULL,
+              silence         TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent(),
         )
@@ -70,7 +84,9 @@ class RecordingsDb private constructor(context: Context) :
         db.execSQL("CREATE TABLE auto_record_rules (contact_lookup TEXT PRIMARY KEY)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("ALTER TABLE recordings ADD COLUMN silence TEXT NOT NULL DEFAULT ''")
+    }
 
     fun insert(recording: NewRecording): Long = writableDatabase.insertOrThrow(
         "recordings",
@@ -86,6 +102,7 @@ class RecordingsDb private constructor(context: Context) :
             put("duration_ms", recording.durationMs)
             put("size_bytes", recording.sizeBytes)
             put("phone_account", recording.phoneAccount)
+            put("silence", recording.silence)
             put("created_at", System.currentTimeMillis())
         },
     )
@@ -102,7 +119,7 @@ class RecordingsDb private constructor(context: Context) :
     /** Tüm kayıtlar, yeniden eskiye. */
     fun all(): List<StoredRecording> = readableDatabase.rawQuery(
         """
-        SELECT id, file_path, number_raw, direction, started_at, duration_ms, size_bytes, call_log_id
+        SELECT id, file_path, number_raw, direction, started_at, duration_ms, size_bytes, call_log_id, silence
         FROM recordings ORDER BY started_at DESC, id DESC
         """.trimIndent(),
         null,
@@ -119,6 +136,7 @@ class RecordingsDb private constructor(context: Context) :
                         durationMs = c.getLong(5),
                         sizeBytes = c.getLong(6),
                         callLogId = if (c.isNull(7)) null else c.getLong(7),
+                        silence = c.getString(8),
                     ),
                 )
             }
@@ -158,7 +176,7 @@ class RecordingsDb private constructor(context: Context) :
     }
 
     companion object {
-        private const val VERSION = 1
+        private const val VERSION = 2
 
         @Volatile private var instance: RecordingsDb? = null
 

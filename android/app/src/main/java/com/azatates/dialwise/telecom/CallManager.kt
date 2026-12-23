@@ -5,10 +5,12 @@ import android.os.Handler
 import android.os.Looper
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.DisconnectCause
 import android.telecom.PhoneAccountHandle
 import android.telecom.VideoProfile
 import android.util.Log
 import com.azatates.dialwise.contacts.ContactLookup
+import com.azatates.dialwise.modules.AppSettingsModule
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
@@ -23,6 +25,31 @@ data class CallInfo(
     val direction: String,
     val connectTime: Long,
     val canHold: Boolean,
+    /** Arama SMS gönderilerek reddedilebilir mi (SMS'i sistem gönderir). */
+    val canText: Boolean,
+    /** Bekleyen aramayla tek görüşmede birleştirilebilir mi (operatör izin veriyorsa). */
+    val canMerge: Boolean,
+    /** Birleştirilmiş görüşme. Numarası yoktur; katılımcılar parentId'si bu olan çağrılardır. */
+    val conference: Boolean,
+    /** İçinde olduğu birleştirilmiş görüşme; yoksa boş. */
+    val parentId: String,
+)
+
+/** Listeden çıkan bir arama. */
+data class EndedCall(
+    val number: String,
+    val name: String,
+    val incoming: Boolean,
+    /** Kullanıcı reddetti: ekrandan, bildirimden veya kulaklıktan. */
+    val rejected: Boolean,
+    /** Giden arama gerçekten çevrildi (SIM seçiminde vazgeçilmedi). */
+    val dialed: Boolean,
+    /** Görüşme süresi. Hiç bağlanmadıysa 0. */
+    val durationMs: Long,
+    /** Giden arama, karşı hat meşgul olduğu için bağlanmadı. */
+    val busy: Boolean,
+    /** Aramanın yapıldığı SIM. */
+    val account: PhoneAccountHandle?,
 )
 
 data class AudioInfo(
@@ -42,6 +69,15 @@ object CallManager {
         fun onCallStateChanged(info: CallInfo)
         fun onCallRemoved(id: String)
         fun onAudioStateChanged(audio: AudioInfo)
+
+        /** onCallRemoved'dan önce gelir. */
+        fun onCallEnded(call: EndedCall) = Unit
+
+        /** Arama sonu ekranı açılacak (null: kapanacak). */
+        fun onSummaryChanged(call: EndedCall?) = Unit
+
+        /** Meşgul numara için geri sayım başladı (null: vazgeçildi). */
+        fun onRedialChanged(plan: RedialPlan?) = Unit
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -49,6 +85,20 @@ object CallManager {
     private val calls = LinkedHashMap<String, Call>()
     private val callbacks = HashMap<String, Call.Callback>()
     private var nextId = 1
+
+    private val rejected = HashSet<String>()
+    private val dialed = HashSet<String>()
+
+    /** "Sonlandır ve cevapla": süren görüşme bitince cevaplanacak çağrı. */
+    private var pendingAnswer: String? = null
+
+    /** Son biten arama ve arama sonu ekranında gösterilen arama. */
+    var lastEnded: EndedCall? = null
+        private set
+    var summary: EndedCall? = null
+        private set
+    var redial: RedialPlan? = null
+        private set
 
     private class NameLookup(val number: String, val name: String)
 
@@ -61,6 +111,10 @@ object CallManager {
         internal set
 
     private var lastAudio: CallAudioState? = null
+
+    /** Kullanıcı bu görüşmede Bluetooth'u panelden kendisi seçti; "Bluetooth kullanma" ayarı karışmaz. */
+    private var bluetoothChosen = false
+    private var bluetoothAvoided = 0
 
     fun addListener(listener: Listener) {
         listeners.add(listener)
@@ -79,23 +133,34 @@ object CallManager {
         val callback = object : Call.Callback() {
             override fun onStateChanged(call: Call, state: Int) {
                 selectOnlySim(call, state)
+                markDialed(id, state)
                 val info = toInfo(id, call)
                 listeners.forEach { it.onCallStateChanged(info) }
+                avoidBluetooth()
+                answerPending()
             }
 
             override fun onDetailsChanged(call: Call, details: Call.Details) {
                 // Numara bazı aramalarda çağrı eklendikten sonra geliyor.
                 resolveName(id, call)
-                val info = toInfo(id, call)
-                listeners.forEach { it.onCallStateChanged(info) }
+                publish(id, call)
             }
+
+            override fun onParentChanged(call: Call, parent: Call?) = publish(id, call)
+
+            override fun onChildrenChanged(call: Call, children: List<Call>) = publishChildren(call)
+
+            override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: List<Call>) = publish(id, call)
         }
         callbacks[id] = callback
         call.registerCallback(callback, mainHandler)
+        if (summary != null) showSummary(null)
+        redial = null
+        markDialed(id, stateOf(call))
         val info = toInfo(id, call)
         listeners.forEach { it.onCallAdded(info) }
-        @Suppress("DEPRECATION") // Call.Details.getState Android 12+
-        selectOnlySim(call, call.state)
+        publishChildren(call)
+        selectOnlySim(call, stateOf(call))
         resolveName(id, call)
     }
 
@@ -103,16 +168,90 @@ object CallManager {
     internal fun onCallRemoved(call: Call) {
         val id = idOf(call) ?: return
         callbacks.remove(id)?.let { call.unregisterCallback(it) }
+        val ended = endedCall(id, call)
+        lastEnded = ended
         calls.remove(id)
         names.remove(id)
+        rejected.remove(id)
+        dialed.remove(id)
+        if (pendingAnswer == id) pendingAnswer = null
+        if (calls.isEmpty()) {
+            bluetoothChosen = false
+            bluetoothAvoided = 0
+        }
+        listeners.forEach { it.onCallEnded(ended) }
         listeners.forEach { it.onCallRemoved(id) }
+        answerPending()
     }
 
     internal fun onAudioStateChanged(state: CallAudioState?) {
         lastAudio = state
         val audio = audioInfo()
         listeners.forEach { it.onAudioStateChanged(audio) }
+        avoidBluetooth()
     }
+
+    /**
+     * "Görüşmede Bluetooth'u otomatik kapat" ayarı: ses Bluetooth'a geçtiyse telefona (kablolu kulaklık takılıysa ona)
+     * alınır. Telefonun Bluetooth'u ve cihaz bağlantısı açık kalır. Zil çalarken karışılmaz.
+     */
+    @Suppress("DEPRECATION")
+    private fun avoidBluetooth() {
+        val service = service ?: return
+        if (lastAudio?.route != CallAudioState.ROUTE_BLUETOOTH || bluetoothChosen) return
+        // Sistem sesi sürekli geri alırsa karşılıklı geçiş sonsuza dek sürmesin.
+        if (bluetoothAvoided >= MAX_BLUETOOTH_AVOIDED || calls.values.none { stateOf(it) in FOREGROUND }) return
+        if (!AppSettingsModule.json(service).optBoolean("avoidBluetooth", false)) return
+        bluetoothAvoided++
+        service.setAudioRoute(CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+    }
+
+    private fun endedCall(id: String, call: Call): EndedCall {
+        val details = call.details
+        val incoming = details.callDirection == Call.Details.DIRECTION_INCOMING
+        val connected = details.connectTimeMillis
+        return EndedCall(
+            number = numberOf(call),
+            name = names[id]?.name.orEmpty(),
+            incoming = incoming,
+            rejected = incoming && connected <= 0 &&
+                (id in rejected || details.disconnectCause?.code == DisconnectCause.REJECTED),
+            dialed = id in dialed,
+            durationMs = if (connected > 0) (System.currentTimeMillis() - connected).coerceAtLeast(0) else 0,
+            busy = !incoming && connected <= 0 && details.disconnectCause?.code == DisconnectCause.BUSY,
+            account = details.accountHandle,
+        )
+    }
+
+    private fun markDialed(id: String, state: Int) {
+        if (state == Call.STATE_DIALING || state == Call.STATE_ACTIVE) dialed.add(id)
+    }
+
+    /** Süren görüşme bittiyse sıradaki çağrıyı cevaplar. Çalan çağrı kapandıysa beklemekten vazgeçer. */
+    private fun answerPending() {
+        val id = pendingAnswer ?: return
+        val ringing = calls[id]
+        if (ringing == null || stateOf(ringing) != Call.STATE_RINGING) {
+            pendingAnswer = null
+        } else if (calls.none { (other, call) -> other != id && stateOf(call) in FOREGROUND }) {
+            pendingAnswer = null
+            answer(id)
+        }
+    }
+
+    /** Arama sonu ekranını açar veya kapatır. */
+    fun showSummary(call: EndedCall?) {
+        summary = call
+        listeners.forEach { it.onSummaryChanged(call) }
+    }
+
+    internal fun showRedial(plan: RedialPlan?) {
+        redial = plan
+        listeners.forEach { it.onRedialChanged(plan) }
+    }
+
+    /** Deneme başlıyor: ekran, yeni çağrı gelene kadar olduğu gibi kalır. */
+    internal fun takeRedial(): RedialPlan? = redial.also { redial = null }
 
     /** Sistem SIM seçilmesini bekliyorsa ve tek SIM varsa kullanıcıya sorulmaz. */
     private fun selectOnlySim(call: Call, state: Int) {
@@ -133,8 +272,19 @@ object CallManager {
         calls[id]?.answer(VideoProfile.STATE_AUDIO_ONLY)
     }
 
-    fun reject(id: String) {
-        calls[id]?.reject(false, null)
+    /** Süren görüşmeyi bitirir, kapandığı anda çalan aramayı cevaplar. Bekletilen aramaya dokunmaz. */
+    fun endAndAnswer(id: String) {
+        pendingAnswer = id
+        calls.filter { (other, call) -> other != id && call.parent == null && stateOf(call) in FOREGROUND }.values.toList()
+            .forEach { it.disconnect() }
+        answerPending()
+    }
+
+    /** message verilirse arayana SMS olarak gönderilir. */
+    fun reject(id: String, message: String? = null) {
+        val call = calls[id] ?: return
+        rejected.add(id)
+        call.reject(message != null, message)
     }
 
     fun hangup(id: String) {
@@ -144,6 +294,18 @@ object CallManager {
     fun hold(id: String, on: Boolean) {
         val call = calls[id] ?: return
         if (on) call.hold() else call.unhold()
+    }
+
+    /** Bekleyen aramayla birleştirir. Olmazsa iki arama olduğu gibi kalır. */
+    fun merge(id: String) {
+        val call = calls[id] ?: return
+        val others = call.conferenceableCalls
+        val target = others.firstOrNull { stateOf(it) == Call.STATE_HOLDING } ?: others.firstOrNull()
+        if (target != null) {
+            call.conference(target)
+        } else if (call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)) {
+            call.mergeConference()
+        }
     }
 
     fun selectPhoneAccount(id: String, handle: PhoneAccountHandle) {
@@ -164,6 +326,7 @@ object CallManager {
 
     @Suppress("DEPRECATION")
     fun setAudioRoute(route: String) {
+        bluetoothChosen = route == "bluetooth"
         val value = when (route) {
             "speaker" -> CallAudioState.ROUTE_SPEAKER
             "bluetooth" -> CallAudioState.ROUTE_BLUETOOTH
@@ -184,6 +347,15 @@ object CallManager {
 
     // ---- yardımcılar ----
 
+    private fun publish(id: String, call: Call) {
+        if (calls[id] !== call) return
+        val info = toInfo(id, call)
+        listeners.forEach { it.onCallStateChanged(info) }
+    }
+
+    /** Birleştirilmiş görüşme eklenince katılımcıların parentId'si belli olur. */
+    private fun publishChildren(call: Call) = call.children.forEach { child -> idOf(child)?.let { publish(it, child) } }
+
     /** Adı arka planda arar; bulunursa çağrı bilgisi güncellenmiş gibi yayınlanır. Hata aramayı etkilemez. */
     private fun resolveName(id: String, call: Call) {
         val number = numberOf(call)
@@ -201,13 +373,16 @@ object CallManager {
             mainHandler.post {
                 if (calls[id] !== call) return@post
                 names[id] = NameLookup(number, name)
-                val info = toInfo(id, call)
-                listeners.forEach { it.onCallStateChanged(info) }
+                publish(id, call)
             }
         }
     }
 
-    private fun numberOf(call: Call): String = call.details.handle?.schemeSpecificPart.orEmpty()
+    private fun isConference(call: Call): Boolean = call.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)
+
+    /** Bazı operatörler birleştirilmiş görüşmeye kendi iç adresini yazıyor; o numara sayılmaz. */
+    private fun numberOf(call: Call): String =
+        if (isConference(call)) "" else call.details.handle?.schemeSpecificPart.orEmpty()
 
     private fun idOf(call: Call): String? = calls.entries.firstOrNull { it.value == call }?.key
 
@@ -229,6 +404,10 @@ object CallManager {
             },
             connectTime = details.connectTimeMillis,
             canHold = details.can(Call.Details.CAPABILITY_HOLD),
+            canText = details.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT),
+            canMerge = call.conferenceableCalls.isNotEmpty() || details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE),
+            conference = isConference(call),
+            parentId = call.parent?.let { idOf(it) }.orEmpty(),
         )
     }
 
@@ -244,6 +423,16 @@ object CallManager {
         Call.STATE_SELECT_PHONE_ACCOUNT -> "select_account"
         else -> "other"
     }
+
+    private const val MAX_BLUETOOTH_AVOIDED = 3
+
+    /** Hattı kullanan durumlar; bunlardan biri varken çalan arama cevaplanamaz. */
+    private val FOREGROUND = setOf(
+        Call.STATE_ACTIVE,
+        Call.STATE_DIALING,
+        Call.STATE_CONNECTING,
+        Call.STATE_DISCONNECTING,
+    )
 
     private val ROUTES = listOf(
         CallAudioState.ROUTE_EARPIECE to "earpiece",

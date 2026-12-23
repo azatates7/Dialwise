@@ -50,11 +50,14 @@ Telefondaki deneme sürümü farklı anahtarla imzalı. Play sürümünü kurmad
 > • İsim önerileri sunan tuş takımı
 > • Kilit ekranında gelen aramayı cevaplama veya reddetme
 > • Hoparlör, sessiz, bekletme ve Bluetooth
+> • Aramayı mesajla reddetme ve hızlı arama tuşları
+> • Geri arama hatırlatmaları ve arama notları
 > • Çift SIM desteği
 >
 > Son aramalar ve kişiler
 > • Gelen, giden ve cevapsız aramalar gün gün
 > • Kaydırarak arama veya mesaj gönderme
+> • İstenmeyen numaraları engelleme
 > • Türkçe alfabeye göre sıralama ve hızlı harf indeksi
 >
 > Arama kaydı (isteğe bağlı)
@@ -80,11 +83,14 @@ Telefondaki deneme sürümü farklı anahtarla imzalı. Play sürümünü kurmad
 > • Keypad with name suggestions
 > • Answer or decline from the lock screen
 > • Speaker, mute, hold and Bluetooth
+> • Decline with a message and speed dial
+> • Call back reminders and call notes
 > • Dual SIM support
 >
 > Recents and contacts
 > • Incoming, outgoing and missed calls, day by day
 > • Swipe to call or message
+> • Block unwanted numbers
 > • Alphabetical contacts with a quick letter index
 >
 > Call recording (optional)
@@ -100,18 +106,17 @@ Telefondaki deneme sürümü farklı anahtarla imzalı. Play sürümünü kurmad
 
 | Beyan | Cevap |
 |---|---|
-| Arama geçmişi izni (`READ_CALL_LOG`) | "Default Phone handler". Uygulama geçmişi yalnızca varsayılan telefon uygulamasıyken ister ve okur. |
+| Arama geçmişi izinleri (`READ_CALL_LOG`, `WRITE_CALL_LOG`) | "Default Phone handler". Uygulama geçmişi yalnızca varsayılan telefon uygulamasıyken ister ve okur; kullanıcı seçip onaylarsa arama siler. |
 | Ön plan servisi: `phoneCall` | Kullanıcının başlattığı veya cevapladığı görüşme sürerken çalışır. |
-| Ön plan servisi: `microphone` | Kullanıcı kaydı açtığında görüşmeyi kaydeder. |
+| Ön plan servisi: `microphone` | Kullanıcı Ayarlar'da otomatik kaydı açtıysa görüşmeyi kaydeder. |
 | Tam ekran bildirimi | Gelen arama ekranı; uygulamanın temel işlevi arama almak. |
 | Veri güvenliği | Veri toplanmıyor ve paylaşılmıyor: her şey cihazda kalıyor, internet izni yok. |
 | Reklam | Yok |
 | Hedef kitle | 18 yaş ve üzeri |
 
-**İnceleme videosu** şunları göstermeli: varsayılan telefon uygulaması yapma, arama yapma ve alma, son aramalar listesi, mikrofon açıklaması ve kullanıcının Kayıt'a basması.
+**İnceleme videosu** şunları göstermeli: varsayılan telefon uygulaması yapma, arama yapma ve alma, son aramalar listesi, Ayarlar'da otomatik kaydı açma ve mikrofon açıklaması.
 
 ## 6. Yayından önce kalanlar
 
 - [ ] Kayıtta ses olup olmadığını telefonda dene. Sessizse özelliği çıkarmak daha güvenli: çalışmayan özellik ve mikrofon izni incelemede ret sebebi olabilir.
-- [ ] Faz 6: ikinci gelen aramada "Beklet ve cevapla" / "Sonlandır ve cevapla"
 - [ ] `docs/test-checklist.md` maddeleri

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking, PermissionsAndroid, Text } from 'react-native';
+import { Alert, Linking, PermissionsAndroid, Text, TextInput } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { NavigationContainer } from '@react-navigation/native';
 import type { CallLogEntry } from '../src/native/CallLog';
@@ -132,7 +132,59 @@ describe('Son aramalar ekranı', () => {
     log.query.mockResolvedValue([entry(1, { number: '' })]);
     await render();
     expect(texts()).toContain('Private number');
-    const row = tree.root.find(n => /^Private/.test(n.props.accessibilityLabel) && 'disabled' in n.props);
-    expect(row.props.disabled).toBe(true);
+    await press(/^Private/);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Call' })).toHaveLength(0);
+  });
+
+  it('gelen ve giden filtreleri', async () => {
+    log.query.mockResolvedValue([]);
+    await render();
+    await press('Incoming');
+    expect(log.query).toHaveBeenLastCalledWith({ limit: 50, offset: 0, type: 'incoming' });
+    await press('Outgoing');
+    expect(log.query).toHaveBeenLastCalledWith({ limit: 50, offset: 0, type: 'outgoing' });
+  });
+
+  describe('silme', () => {
+    const hold = (label: RegExp) =>
+      act(async () => {
+        tree.root
+          .find(n => typeof n.props.onLongPress === 'function' && label.test(n.props.accessibilityLabel))
+          .props.onLongPress();
+      });
+    /** Onay penceresinin son düğmesi. */
+    const confirm = (alert: jest.SpyInstance) => act(async () => alert.mock.lastCall[2].at(-1).onPress());
+    let alert: jest.SpyInstance;
+
+    beforeEach(async () => {
+      alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue({} as never);
+      log.query.mockResolvedValue([entry(1, { name: 'Ayşe' }), entry(2, { name: 'Cem' }), entry(3, { name: 'Efe' })]);
+      await render();
+    });
+
+    it('seçilenler yalnızca onaydan sonra silinir', async () => {
+      await hold(/^Ayşe/);
+      await press(/^Efe/);
+      await press('Delete');
+      expect(log.remove).not.toHaveBeenCalled();
+      await confirm(alert);
+      expect(log.remove).toHaveBeenCalledWith([1, 3]);
+      expect(tree.root.findAllByProps({ accessibilityLabel: 'Delete' })).toHaveLength(0);
+    });
+
+    it('tümünü seç, aramada yalnızca sonuçları kapsar; arama kapanınca seçim kalkar', async () => {
+      await press('Search');
+      await act(async () => tree.root.findByType(TextInput).props.onChangeText('cem'));
+      await hold(/^Cem/);
+      await press('Select all');
+      await press('Delete');
+      await confirm(alert);
+      expect(log.remove).toHaveBeenCalledWith([2]);
+      await hold(/^Cem/);
+      await press('Select all');
+      await press('Close');
+      expect(tree.root.findAllByProps({ accessibilityLabel: 'Delete' })).toHaveLength(0);
+    });
   });
 });

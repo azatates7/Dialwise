@@ -1,14 +1,61 @@
 // Kişi listesinin satır, indeks ve arama mantığı. React bağımlılığı yok: Jest'te doğrudan test edilir.
 import { alphabet, foldTurkish, indexLetter, Lang } from '../../i18n/format';
+import type { CallLogEntry } from '../../native/CallLog';
 import type { Contact, ContactPhone } from '../../native/Contacts';
 
 export type ContactListRow =
   | { type: 'header'; key: string; title: string }
+  | { type: 'frequent'; key: string; items: readonly FrequentContact[] }
   | { type: 'contact'; key: string; contact: Contact };
 
+/** number: kişinin en çok görüşülen numarası. */
+export type FrequentContact = { contact: Contact; number: string };
+
+/** Ülke kodu farkları için numaralar son 10 haneyle karşılaştırılır. */
+const tail = (number: string) => number.replace(/\D/g, '').slice(-10);
+
+/** En çok görüşülen kişiler. Bağlanmayan aramalar sayılmaz; eşitlikte son görüşülen öne geçer. */
+export function frequentContacts(
+  entries: readonly Pick<CallLogEntry, 'number' | 'duration'>[],
+  contacts: readonly Contact[],
+  phones: readonly ContactPhone[],
+  limit = 8,
+): FrequentContact[] {
+  const owners = new Map(phones.map(p => [tail(p.number), p.contactId]));
+  const byId = new Map(contacts.map(c => [c.id, c]));
+  const counts = new Map<number, { total: number; numbers: Map<string, number> }>();
+  for (const { number, duration } of entries) {
+    const id = number && duration > 0 ? owners.get(tail(number)) : undefined;
+    if (id === undefined || !byId.has(id)) {
+      continue;
+    }
+    const count = counts.get(id) ?? { total: 0, numbers: new Map<string, number>() };
+    count.total++;
+    count.numbers.set(number, (count.numbers.get(number) ?? 0) + 1);
+    counts.set(id, count);
+  }
+  // Map ekleme sırası yeniden eskiyedir ve sıralama kararlıdır.
+  return [...counts]
+    .sort(([, a], [, b]) => b.total - a.total)
+    .slice(0, limit)
+    .map(([id, { numbers }]) => ({
+      contact: byId.get(id) as Contact,
+      number: [...numbers].sort((a, b) => b[1] - a[1])[0][0],
+    }));
+}
+
 /** Satırlar ve her indeks harfinin ilk satırı. Kişiler alfabetik sıralı gelmelidir. */
-export function buildRows(contacts: readonly Contact[], lang: Lang, favoritesTitle: string) {
+export function buildRows(
+  contacts: readonly Contact[],
+  lang: Lang,
+  favoritesTitle: string,
+  frequent: { title: string; items: readonly FrequentContact[] } = { title: '', items: [] },
+) {
   const rows: ContactListRow[] = [];
+  if (frequent.items.length > 0) {
+    rows.push({ type: 'header', key: 'frequent-title', title: frequent.title });
+    rows.push({ type: 'frequent', key: 'frequent', items: frequent.items });
+  }
   const letterRows = new Map<string, number>();
 
   const starred = contacts.filter(c => c.starred);
@@ -57,7 +104,11 @@ export function rowForLetter(letterRows: ReadonlyMap<string, number>, letters: r
 }
 
 /** Listenin en üstünde görünen harf; favorilerdeyken veya liste boşken null. */
-export function letterAt(letterRows: ReadonlyMap<string, number>, offsets: readonly number[], y: number): string | null {
+export function letterAt(
+  letterRows: ReadonlyMap<string, number>,
+  offsets: readonly number[],
+  y: number,
+): string | null {
   let current: string | null = null;
   // letterRows ekleme sırası liste sırasıdır.
   for (const [letter, row] of letterRows) {
@@ -73,7 +124,11 @@ export function letterAt(letterRows: ReadonlyMap<string, number>, offsets: reado
 export const searchable = (s: string) => foldTurkish(s).toLowerCase();
 
 /** İsim (herhangi bir kelime başı) veya numara ile arama. */
-export function searchContacts(contacts: readonly Contact[], phones: readonly ContactPhone[], query: string): Contact[] {
+export function searchContacts(
+  contacts: readonly Contact[],
+  phones: readonly ContactPhone[],
+  query: string,
+): Contact[] {
   const text = searchable(query.trim());
   if (!text) {
     return [...contacts];

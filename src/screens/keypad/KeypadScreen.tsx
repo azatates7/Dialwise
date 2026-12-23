@@ -18,7 +18,7 @@ const ROWS = [0, 3, 6, 9].map(i => KEYS.slice(i, i + 3));
 export function KeypadScreen() {
   const { colors } = useTheme();
   const { t } = useI18n();
-  const { keypadTones } = useSettings();
+  const { keypadTones, speedDial } = useSettings();
   const { status, contacts, phones } = useContacts();
   const { call, addContact } = usePhoneActions();
   const [number, setNumber] = useDialedNumber();
@@ -28,6 +28,14 @@ export function KeypadScreen() {
   const canAdd = status === 'ready' && digitsOf(number).length > 2 && !isSavedNumber(index, number);
 
   const add = (key: string) => setNumber(prev => prev + key);
+  const longPress = (digit: string) => {
+    if (digit === '0') {
+      return () => add('+');
+    }
+    // Numara yazarken tuşa uzun basmak yanlışlıkla aramasın; atanmamış tuşta da ek işlem yok.
+    const entry = number === '' ? speedDial[digit] : undefined;
+    return entry && (() => call(entry.number));
+  };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -43,7 +51,8 @@ export function KeypadScreen() {
             accessibilityRole="button"
             accessibilityLabel={`${item.name}, ${item.number}`}
             onPress={() => setNumber(sanitizeNumber(item.number))}
-            style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.surfaceVariant }]}>
+            style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.surfaceVariant }]}
+          >
             <Text style={[styles.suggestionName, { color: colors.textPrimary }]} numberOfLines={1}>
               {item.name}
             </Text>
@@ -57,7 +66,8 @@ export function KeypadScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('call.addContact')}
           onPress={() => addContact(number)}
-          style={styles.addContact}>
+          style={styles.addContact}
+        >
           <Text style={[styles.addContactText, { color: colors.accent }]}>{t('call.addContact')}</Text>
         </Pressable>
       )}
@@ -81,8 +91,9 @@ export function KeypadScreen() {
                 accessibilityLabel={digit}
                 onPressIn={() => keypadTones && CallControl.playKeyTone(digit)}
                 onPress={() => add(digit)}
-                onLongPress={digit === '0' ? () => add('+') : undefined}
-                style={({ pressed }) => [styles.key, pressed && { backgroundColor: colors.surfaceVariant }]}>
+                onLongPress={longPress(digit)}
+                style={({ pressed }) => [styles.key, pressed && { backgroundColor: colors.surfaceVariant }]}
+              >
                 <Text allowFontScaling={false} style={[styles.digit, { color: colors.textPrimary }]}>
                   {digit}
                 </Text>
@@ -104,7 +115,8 @@ export function KeypadScreen() {
               styles.call,
               { backgroundColor: colors.callGreen },
               (pressed || number === '') && styles.dimmed,
-            ]}>
+            ]}
+          >
             <Icon name="ic_call" color={colors.onAccent} size={30} />
           </Pressable>
           <View style={styles.side}>
@@ -135,7 +147,8 @@ function useDialedNumber() {
       const dialed = numberFromTelUrl(url);
       if (dialed !== null) {
         setNumber(dialed);
-        navigation.navigate('Tabs', { screen: 'Keypad' });
+        // pop: Ayarlar gibi bir ekran açıksa sekmelerin ikinci kopyası açılmasın, ona dönülsün.
+        navigation.navigate('Tabs', { screen: 'Keypad' }, { pop: true });
       }
     };
     Linking.getInitialURL()
@@ -162,6 +175,13 @@ const styles = StyleSheet.create({
   digit: { fontSize: 30, lineHeight: 36 },
   letters: { fontSize: 11, lineHeight: 14, letterSpacing: 1.5 },
   side: { width: 88, alignItems: 'center' },
-  call: { width: 68, height: 68, borderRadius: 34, marginHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  call: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    marginHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dimmed: { opacity: 0.6 },
 });

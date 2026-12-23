@@ -36,16 +36,21 @@ export const RecordingRow = memo(function RecordingRowView(props: Props) {
     formatDuration(recording.durationMs / 1000, lang),
     formatBytes(recording.sizeBytes, lang),
   ].join(' · ');
+  const silence =
+    recording.silence === 'blocked' ? t('records.blocked') : recording.silence === 'empty' ? t('records.silent') : null;
 
   return (
     <View style={{ backgroundColor: colors.surface }}>
       <Pressable
         accessibilityRole={selected === null ? 'button' : 'checkbox'}
-        accessibilityLabel={`${title}, ${t(outgoing ? 'call.type.outgoing' : 'call.type.incoming')}, ${details}`}
+        accessibilityLabel={`${title}, ${t(outgoing ? 'call.type.outgoing' : 'call.type.incoming')}, ${details}${
+          silence ? `, ${silence}` : ''
+        }`}
         accessibilityState={selected === null ? { expanded } : { checked: selected }}
         onPress={() => onPress(recording.id)}
         onLongPress={onLongPress && (() => onLongPress(recording.id))}
-        style={({ pressed }) => [styles.row, (pressed || selected) && { backgroundColor: colors.surfaceVariant }]}>
+        style={({ pressed }) => [styles.row, (pressed || selected) && { backgroundColor: colors.surfaceVariant }]}
+      >
         <Icon
           name={selected ? 'ic_check' : outgoing ? 'ic_call_made' : 'ic_call_received'}
           color={selected ? colors.accent : colors.textSecondary}
@@ -56,6 +61,7 @@ export const RecordingRow = memo(function RecordingRowView(props: Props) {
             {title}
           </Text>
           <Text style={{ color: colors.textSecondary }}>{details}</Text>
+          {silence && <Text style={{ color: colors.callRed }}>{silence}</Text>}
         </View>
       </Pressable>
       {expanded && (

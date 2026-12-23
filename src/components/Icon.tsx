@@ -24,6 +24,7 @@ export type IconName =
   | 'ic_person_add'
   | 'ic_person'
   | 'ic_add'
+  | 'ic_merge'
   | 'ic_close'
   | 'ic_play'
   | 'ic_share'

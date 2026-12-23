@@ -1,6 +1,8 @@
 package com.azatates.dialwise.recording
 
 import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Handler
@@ -24,6 +26,7 @@ class CallRecorder(private val context: Context) {
     private var activeSource: String? = null
     private var startedAtElapsed = 0L
     private var silenceCheck: Runnable? = null
+    private var sound = false
 
     /** Kaydı başlatır; hiçbir kaynak çalışmazsa false döner. */
     fun start(output: File): Boolean {
@@ -53,6 +56,25 @@ class CallRecorder(private val context: Context) {
         }
     }
 
+    /** Kayıtta şimdiye kadar hiç ses duyuldu mu. Kapatılan mikrofon tam sıfır verir, sessiz oda vermez. */
+    fun hasSound(): Boolean {
+        if (!sound) sound = (recorder?.maxAmplitude ?: 0) > 0
+        return sound
+    }
+
+    /**
+     * Bluetooth kulaklık bağlıyken kayıt ona yönlenebiliyor; onu görüşme kullandığı için ses gelmeyebilir.
+     * O durumda telefonun kendi mikrofonu istenir. Görüşmenin ses yolunu değiştirmez.
+     */
+    private fun preferBuiltInMic(r: MediaRecorder) {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return
+        val bluetooth = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in BLUETOOTH }
+        if (!bluetooth) return
+        audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
+            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+            ?.let { r.setPreferredDevice(it) }
+    }
+
     /** Sistem şu an mikrofonu bu kayda kapatmış mı (Android 10+ arama kısıtı). Bilinmiyorsa null. */
     fun isSilenced(): Boolean? = recorder?.activeRecordingConfiguration?.isClientSilenced
 
@@ -69,6 +91,7 @@ class CallRecorder(private val context: Context) {
                 r.setAudioSamplingRate(SAMPLE_RATE)
                 r.setAudioEncodingBitRate(BIT_RATE)
                 r.setOutputFile(output.absolutePath)
+                if (source != MediaRecorder.AudioSource.VOICE_CALL) preferBuiltInMic(r)
                 r.prepare()
                 r.start()
                 recorder = r
@@ -96,7 +119,7 @@ class CallRecorder(private val context: Context) {
         val check = object : Runnable {
             override fun run() {
                 if (recorder !== r) return
-                if (r.maxAmplitude > 0) return
+                if (hasSound()) return
                 if (++checks < SILENCE_CHECKS) {
                     handler.postDelayed(this, SILENCE_INTERVAL_MS)
                     return
@@ -127,6 +150,12 @@ class CallRecorder(private val context: Context) {
         private const val BIT_RATE = 64_000
         private const val SILENCE_CHECKS = 8
         private const val SILENCE_INTERVAL_MS = 250L
+
+        private val BLUETOOTH = setOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+        )
 
         private val SOURCES = listOf(
             "VOICE_CALL" to MediaRecorder.AudioSource.VOICE_CALL,

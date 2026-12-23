@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { AudioState, CallControl, CallInfo } from '../native/CallControl';
+import { AudioState, CallControl, CallInfo, CallSummary, RedialInfo } from '../native/CallControl';
 
 function upsert(list: CallInfo[], call: CallInfo): CallInfo[] {
   const index = list.findIndex(c => c.id === call.id);
@@ -12,10 +12,14 @@ function upsert(list: CallInfo[], call: CallInfo): CallInfo[] {
   return next;
 }
 
-/** Aktif çağrılar ve ses durumu. Native event'lerle güncellenir. */
+/** Aktif çağrılar, ses durumu, az önce biten görüşme ve bekleyen yeniden arama. Native event'lerle güncellenir. */
 export function useActiveCalls() {
   const [calls, setCalls] = useState<CallInfo[]>(() => CallControl.getActiveCalls());
   const [audio, setAudio] = useState<AudioState>(() => CallControl.getAudioState());
+
+  const [summary, setSummary] = useState<CallSummary | null>(() => CallControl.getCallSummary());
+
+  const [redial, setRedial] = useState<RedialInfo | null>(() => CallControl.getRedial());
 
   useEffect(() => {
     const resync = () => {
@@ -24,7 +28,13 @@ export function useActiveCalls() {
     };
 
     const subs = [
-      CallControl.onCallAdded(call => setCalls(prev => upsert(prev, call))),
+      CallControl.onCallAdded(call => {
+        setSummary(null);
+        setRedial(null);
+        setCalls(prev => upsert(prev, call));
+      }),
+      CallControl.onCallSummary(setSummary),
+      CallControl.onRedial(setRedial),
       CallControl.onCallStateChanged(call => setCalls(prev => upsert(prev, call))),
       CallControl.onCallRemoved(id => setCalls(prev => prev.filter(c => c.id !== id))),
       CallControl.onAudioStateChanged(setAudio),
@@ -40,5 +50,5 @@ export function useActiveCalls() {
     return () => subs.forEach(s => s.remove());
   }, []);
 
-  return { calls, audio };
+  return { calls, audio, summary, redial };
 }
