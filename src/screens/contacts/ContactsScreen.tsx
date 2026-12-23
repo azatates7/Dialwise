@@ -7,25 +7,31 @@ import { Header } from '../../components/Header';
 import { Icon } from '../../components/Icon';
 import { Notice } from '../../components/Notice';
 import { SearchField } from '../../components/SearchField';
+import { SwipeableRow } from '../../components/SwipeableRow';
 import { usePhoneActions } from '../../hooks/UsePhoneActions';
 import { alphabet, useI18n } from '../../i18n';
 import type { Contact } from '../../native/Contacts';
 import { requestContactsPermission } from '../../native/Permissions';
 import { refreshContacts, useContacts } from '../../store/contacts';
+import { useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
 import { AlphabetIndex } from './AlphabetIndex';
-import { buildRows, ContactListRow, rowForLetter, searchContacts } from './contactList';
+import { buildRows, ContactListRow, letterAt, rowForLetter, searchContacts } from './contactList';
 
 // Sabit yükseklikler sayesinde indeks, çizilmemiş satırlara da doğrudan atlayabilir.
 const HEADER_HEIGHT = 36;
 const ROW_HEIGHT = 64;
+const NO_NUMBERS: readonly string[] = [];
 
 export function ContactsScreen() {
   const { colors } = useTheme();
   const { t, lang } = useI18n();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { status, contacts, phones } = useContacts();
-  const { addContact } = usePhoneActions();
+  const { addContact, callAny, messageAny } = usePhoneActions();
+  const { swipeActions } = useSettings();
+  // Liste kaydırılmadan önce null: açılışta harf parlamaz.
+  const [activeLetter, setActiveLetter] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const list = useRef<FlatList<ContactListRow>>(null);
   const searching = query.trim() !== '';
@@ -49,6 +55,19 @@ export function ContactsScreen() {
       return offset;
     });
   }, [rows]);
+
+  const numbers = useMemo(() => {
+    const byContact = new Map<number, string[]>();
+    for (const { contactId, number } of phones) {
+      const known = byContact.get(contactId);
+      if (known) {
+        known.push(number);
+      } else {
+        byContact.set(contactId, [number]);
+      }
+    }
+    return byContact;
+  }, [phones]);
 
   const letters = useMemo(() => [...alphabet(lang), '#'], [lang]);
   const jump = useCallback(
@@ -87,11 +106,23 @@ export function ContactsScreen() {
             item.type === 'header' ? (
               <Text
                 maxFontSizeMultiplier={1.3}
-                style={[styles.sectionTitle, { color: colors.textSecondary, backgroundColor: colors.background }]}>
+                style={[
+                  styles.sectionTitle,
+                  {
+                    color: item.key === `letter-${activeLetter}` ? colors.accent : colors.textSecondary,
+                    backgroundColor: colors.background,
+                  },
+                ]}>
                 {item.title}
               </Text>
             ) : (
-              <ContactRow contact={item.contact} onPress={open} />
+              <ContactRow
+                contact={item.contact}
+                numbers={(swipeActions && numbers.get(item.contact.id)) || NO_NUMBERS}
+                onPress={open}
+                onCall={callAny}
+                onMessage={messageAny}
+              />
             )
           }
           getItemLayout={(_, i) => ({
@@ -99,11 +130,13 @@ export function ContactsScreen() {
             offset: offsets[i] ?? 0,
             length: rows[i]?.type === 'header' ? HEADER_HEIGHT : ROW_HEIGHT,
           })}
+          onScroll={e => setActiveLetter(letterAt(letterRows, offsets, e.nativeEvent.contentOffset.y))}
+          scrollEventThrottle={32}
           ListEmptyComponent={empty}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.list}
         />
-        {letterRows.size > 0 && <AlphabetIndex letters={letters} onSelect={jump} />}
+        {letterRows.size > 0 && <AlphabetIndex letters={letters} onSelect={jump} active={activeLetter} />}
       </View>
       <Pressable
         accessibilityRole="button"
@@ -116,12 +149,33 @@ export function ContactsScreen() {
   );
 }
 
-const ContactRow = memo(function ContactRowView({ contact, onPress }: { contact: Contact; onPress: (id: number) => void }) {
+type ContactRowProps = {
+  contact: Contact;
+  /** Boşsa satır kaydırılamaz. */
+  numbers: readonly string[];
+  onPress: (id: number) => void;
+  onCall: (numbers: readonly string[]) => void;
+  onMessage: (numbers: readonly string[]) => void;
+};
+
+/** Dokununca detay, sağa kaydırınca arama, sola kaydırınca mesaj. */
+const ContactRow = memo(function ContactRowView({ contact, numbers, onPress, onCall, onMessage }: ContactRowProps) {
   const { colors } = useTheme();
-  return (
+  const { t } = useI18n();
+  const row = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={contact.name}
+      // Ekran okuyucuda kaydırma hareketi yapılamaz; aynı işlemler menüden sunulur.
+      accessibilityActions={
+        numbers.length > 0
+          ? [
+              { name: 'call', label: t('call.call') },
+              { name: 'message', label: t('call.message') },
+            ]
+          : undefined
+      }
+      onAccessibilityAction={e => (e.nativeEvent.actionName === 'call' ? onCall : onMessage)(numbers)}
       onPress={() => onPress(contact.id)}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface }]}>
       <Avatar name={contact.name} photo={contact.photo} size={40} />
@@ -129,6 +183,13 @@ const ContactRow = memo(function ContactRowView({ contact, onPress }: { contact:
         {contact.name}
       </Text>
     </Pressable>
+  );
+  return numbers.length > 0 ? (
+    <SwipeableRow onSwipeRight={() => onCall(numbers)} onSwipeLeft={() => onMessage(numbers)}>
+      {row}
+    </SwipeableRow>
+  ) : (
+    row
   );
 });
 

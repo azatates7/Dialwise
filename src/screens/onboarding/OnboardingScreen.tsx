@@ -33,6 +33,7 @@ export function OnboardingScreen({ onRequest, onSkip }: Props) {
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           {t('onboarding.body', { appName })}
         </Text>
+        <Text style={[styles.body, { color: colors.textSecondary }]}>{t('onboarding.data', { appName })}</Text>
         {denied && (
           <Text style={[styles.body, { color: colors.callRed }]}>{t('onboarding.denied', { appName })}</Text>
         )}

@@ -3,10 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
 import { useActiveCalls } from '../../hooks/UseActiveCalls';
+import { useMicrophonePermission } from '../../hooks/UseMicrophonePermission';
 import { useRecordingCall } from '../../hooks/UseRecordingCall';
 import { useI18n } from '../../i18n';
 import { AudioState, CallControl, CallInfo, formatPhone, PhoneAccount } from '../../native/CallControl';
-import { requestMicrophonePermission } from '../../native/Permissions';
 import { Recordings } from '../../native/Recordings';
 import { useTheme } from '../../theme';
 import { DtmfPad } from './DtmfPad';
@@ -132,10 +132,10 @@ function SpeakerButton({ call, audio }: AudioProps) {
 }
 
 /** Kaydı açar veya kapatır. Hata olursa native taraf bildirim gösterir; arama etkilenmez. */
-async function toggleRecording(callId: string, recording: boolean) {
+async function toggleRecording(callId: string, recording: boolean, askMicrophone: () => Promise<boolean>) {
   if (recording) {
     Recordings.stop(callId);
-  } else if (await requestMicrophonePermission()) {
+  } else if (await askMicrophone()) {
     await Recordings.start(callId);
   }
 }
@@ -149,6 +149,7 @@ function CallControls({ call, audio, recordingId, onOpenPad }: CallControlsProps
   const held = call.state === 'holding';
   const connected = call.state === 'active' || held;
   const recording = recordingId === call.id;
+  const askMicrophone = useMicrophonePermission();
 
   return (
     <View style={[styles.controls, { backgroundColor: colors.surface }]}>
@@ -180,7 +181,7 @@ function CallControls({ call, audio, recordingId, onOpenPad }: CallControlsProps
         selected={recording}
         // Aynı anda tek kayıt yapılır: diğer arama kaydediliyorsa bu buton kapalıdır.
         disabled={!connected || (recordingId !== null && !recording)}
-        onPress={() => toggleRecording(call.id, recording).catch(() => undefined)}
+        onPress={() => toggleRecording(call.id, recording, askMicrophone).catch(() => undefined)}
       />
       {audio.supportedRoutes.includes('bluetooth') && (
         <ControlButton

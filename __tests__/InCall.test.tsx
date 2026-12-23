@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { PermissionsAndroid } from 'react-native';
+import { Alert, PermissionsAndroid } from 'react-native';
 import { InCallRoot } from '../src/app/InCallRoot';
 import type { CallInfo } from '../src/native/CallControl';
 import { fallbackRoute, formatTimer, pickCalls, statusKey } from '../src/screens/incall/callState';
@@ -107,14 +107,24 @@ describe('InCall ekranı', () => {
     expect(button('Mute')).toBeTruthy();
   });
 
-  it('kayıt mikrofon izniyle başlar, izin yoksa başlamaz', async () => {
+  it('kayıt, açıklama kabul edilip mikrofon izni verilince başlar', async () => {
+    const answers = ['cancel', undefined];
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, buttons) => {
+      const style = answers.shift();
+      buttons?.find(b => b.style === style)?.onPress?.();
+    });
     const granted = jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
     const { DENIED } = PermissionsAndroid.RESULTS;
-    jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue({
+    const request = jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue({
       'android.permission.RECORD_AUDIO': DENIED,
     } as Awaited<ReturnType<typeof PermissionsAndroid.requestMultiple>>);
     await render([call()]);
+    // Açıklama reddedilince sistem izni hiç sorulmaz.
     await press('Record');
+    expect(request).not.toHaveBeenCalled();
+    // Açıklama kabul edilir ama sistem izni reddedilir.
+    await press('Record');
+    expect(request).toHaveBeenCalledTimes(1);
     expect(recordings.startManual).not.toHaveBeenCalled();
     granted.mockResolvedValue(true);
     await press('Record');

@@ -1,6 +1,6 @@
 import { alphabet } from '../src/i18n/format';
 import type { Contact } from '../src/native/Contacts';
-import { buildRows, rowForLetter, searchContacts } from '../src/screens/contacts/contactList';
+import { buildRows, letterAt, rowForLetter, searchContacts } from '../src/screens/contacts/contactList';
 
 const contact = (id: number, name: string, starred = false): Contact => ({ id, name, starred, photo: '' });
 const titles = (rows: ReturnType<typeof buildRows>['rows']) =>
@@ -57,5 +57,25 @@ describe('searchContacts', () => {
 
   it('numara ile bulur', () => {
     expect(names('0555 000')).toEqual(['Mert']);
+  });
+});
+
+describe('letterAt', () => {
+  // 0: favori başlığı, 1: favori, 2: A, 3-4: kişiler, 5: C
+  const offsets = [0, 40, 104, 144, 208, 272];
+  const letterRows = new Map([
+    ['A', 2],
+    ['C', 5],
+  ]);
+
+  it('en üstteki harfi verir', () => {
+    expect(letterAt(letterRows, offsets, 104)).toBe('A');
+    expect(letterAt(letterRows, offsets, 271)).toBe('A');
+    expect(letterAt(letterRows, offsets, 272)).toBe('C');
+  });
+
+  it('favorilerde ve boş listede null', () => {
+    expect(letterAt(letterRows, offsets, 0)).toBeNull();
+    expect(letterAt(new Map(), [], 50)).toBeNull();
   });
 });

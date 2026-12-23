@@ -56,6 +56,19 @@ export function rowForLetter(letterRows: ReadonlyMap<string, number>, letters: r
   return undefined;
 }
 
+/** Listenin en üstünde görünen harf; favorilerdeyken veya liste boşken null. */
+export function letterAt(letterRows: ReadonlyMap<string, number>, offsets: readonly number[], y: number): string | null {
+  let current: string | null = null;
+  // letterRows ekleme sırası liste sırasıdır.
+  for (const [letter, row] of letterRows) {
+    if (offsets[row] > y) {
+      break;
+    }
+    current = letter;
+  }
+  return current;
+}
+
 /** Büyük/küçük harf ve Türkçe karakter farkı gözetmeden karşılaştırmak için. */
 export const searchable = (s: string) => foldTurkish(s).toLowerCase();
 

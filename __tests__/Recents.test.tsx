@@ -7,8 +7,10 @@ import { groupByDay } from '../src/screens/recents/callLogView';
 import { RecentsScreen } from '../src/screens/recents/RecentsScreen';
 import NativeCallControl from '../src/specs/NativeCallControl';
 import NativeCallLog from '../src/specs/NativeCallLog';
+import NativeDialerRole from '../src/specs/NativeDialerRole';
 
 const log = jest.mocked(NativeCallLog);
+const role = jest.mocked(NativeDialerRole);
 
 const entry = (id: number, over: Partial<CallLogEntry> = {}): CallLogEntry => ({
   id,
@@ -76,11 +78,23 @@ describe('Son aramalar ekranı', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    role.isDefaultDialer.mockReturnValue(true);
     permission = jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
     jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('granted');
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   });
   afterEach(async () => act(async () => tree.unmount()));
+
+  it('varsayılan telefon uygulaması değilken geçmiş okunmaz ve izni istenmez', async () => {
+    role.isDefaultDialer.mockReturnValue(false);
+    role.requestDefaultDialer.mockResolvedValueOnce(false);
+    const request = jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue({} as never);
+    await render();
+    await press('Set as default');
+    expect(role.requestDefaultDialer).toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+    expect(log.query).not.toHaveBeenCalled();
+  });
 
   it('satır açılınca ara ve mesaj çalışır', async () => {
     log.query.mockResolvedValue([entry(1, { name: 'Ayşe' })]);

@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
+import com.azatates.dialwise.AppLanguage
 import com.azatates.dialwise.R
 
 /**
@@ -35,14 +36,14 @@ object CallNotificationHelper {
         // Zil sesini sistem çalıyor (IN_CALL_SERVICE_RINGING=false), kanallar sessiz.
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_INCOMING, NotificationManagerCompat.IMPORTANCE_HIGH)
-                .setName(context.getString(R.string.channel_incoming_calls))
+                .setName(AppLanguage.localized(context).getString(R.string.channel_incoming_calls))
                 .setSound(null, null)
                 .setVibrationEnabled(false)
                 .build(),
         )
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ONGOING, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                .setName(context.getString(R.string.channel_ongoing_calls))
+                .setName(AppLanguage.localized(context).getString(R.string.channel_ongoing_calls))
                 .setSound(null, null)
                 .setVibrationEnabled(false)
                 .build(),
@@ -86,7 +87,7 @@ object CallNotificationHelper {
                     broadcast(context, CallActionReceiver.ACTION_HANG_UP, call.id, REQUEST_HANG_UP),
                 ),
             )
-        if (recording) builder.setContentText(context.getString(R.string.recording_indicator))
+        if (recording) builder.setContentText(AppLanguage.localized(context).getString(R.string.recording_indicator))
         if (call.connectTime > 0) {
             builder.setUsesChronometer(true).setWhen(call.connectTime).setShowWhen(true)
         }
@@ -113,7 +114,7 @@ object CallNotificationHelper {
 
     private fun caller(context: Context, call: CallInfo): Person =
         Person.Builder()
-            .setName(call.name.ifEmpty { call.number }.ifEmpty { context.getString(R.string.unknown_caller) })
+            .setName(call.name.ifEmpty { call.number }.ifEmpty { AppLanguage.localized(context).getString(R.string.unknown_caller) })
             .setImportant(true)
             .build()
 

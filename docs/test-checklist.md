@@ -71,3 +71,25 @@ Gerçek cihazda elle yapılır. Geçen maddeyi cihaz modeli ve Android sürümü
 - [ ] Kişi detayında yalnızca o kişinin kayıtları görünüyor
 - [ ] Eski kayıtları silme: süresi dolanlar siliniyor, yeniler duruyor
 - [ ] "Kayıt bildirimi" satırı sistem bildirim ayarını açıyor
+
+## Play hazırlığı
+
+- [ ] Yeni ikon ana ekranda, Android 13+ temalı ikonlarda ve açılış ekranında doğru görünüyor
+- [ ] İlk kayıtta önce açıklama, sonra mikrofon izni çıkıyor; açıklama reddedilince izin sorulmuyor
+- [ ] Varsayılan uygulama değilken Son aramalar geçmişi göstermiyor, "Varsayılan yap" sunuyor
+- [ ] Ayarlar → Gizlilik politikası açılıyor
+
+## Dil, harf parlaması ve kaydırma
+
+- [ ] İlk açılışta telefonun dili kullanılıyor; Ayarlar → Dil seçimi arayüzü ve arama bildirimlerini değiştiriyor, uygulama kapanınca korunuyor
+- [ ] Kişiler kayarken geçilen harf sağdaki indekste kısaca parlıyor; liste takılmadan kayıyor
+- [ ] Alt menüde ve boş alanlarda sola / sağa kaydırınca komşu sekmeye geçiliyor
+- [ ] Kişide sağa kaydırınca arama, sola kaydırınca mesaj açılıyor; birden çok numarada seçim soruluyor
+- [ ] Dikey kaydırma ve satıra dokunma eskisi gibi çalışıyor
+
+## 2.0
+
+- [ ] Tek SIM'li telefonda hiçbir aramada SIM sorulmuyor; Ayarlar'da SIM bölümü ve listede SIM rozeti yok
+- [ ] Çift SIM'de seçim eskisi gibi çalışıyor
+- [ ] Yeni kurulumda kaydırarak arama ve mesaj açık geliyor
+- [ ] Ayarlar → Hakkında → Sürüm 2.0 gösteriyor

@@ -15,6 +15,7 @@ export type RootStackParamList = {
   Records: { numbers?: string[]; title?: string } | undefined;
   Settings: undefined;
   AutoRecordContacts: undefined;
+  Privacy: undefined;
 };
 
 export type CallDetailProps = NativeStackScreenProps<RootStackParamList, 'CallDetail'>;

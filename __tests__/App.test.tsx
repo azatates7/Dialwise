@@ -1,12 +1,12 @@
 import React from 'react';
-import { Linking, PermissionsAndroid, Text, TextInput } from 'react-native';
+import { Linking, PermissionsAndroid, StyleSheet, Text, TextInput } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import App from '../App';
 import NativeAppSettings from '../src/specs/NativeAppSettings';
 import NativeCallControl from '../src/specs/NativeCallControl';
 import NativeContacts from '../src/specs/NativeContacts';
 import NativeDialerRole from '../src/specs/NativeDialerRole';
-import { updateSettings } from '../src/store/settings';
+import { getSettings, updateSettings } from '../src/store/settings';
 
 const control = jest.mocked(NativeCallControl);
 const contacts = jest.mocked(NativeContacts);
@@ -140,10 +140,154 @@ describe('Çift SIM', () => {
   });
 });
 
+it('tek SIM varsa sorulmadan o SIM ile aranır', async () => {
+  control.getPhoneAccounts.mockResolvedValue([{ id: 'sim-1', label: 'Hat 1' }]);
+  await render();
+  await dial('555');
+  await press('Call');
+  expect(control.placeCall).toHaveBeenCalledWith('555', 'sim-1');
+  await press('More options');
+  await press('Settings');
+  expect(texts()).not.toContain('SIM for calls');
+  expect(texts()).toContain('2.0');
+});
+
 it('Ayarlar menüden açılır ve seçim kaydedilir', async () => {
   await render();
   await press('More options');
   await press('Settings');
   await press('Keypad tones');
   expect(NativeAppSettings.setString).toHaveBeenLastCalledWith('settings', expect.stringContaining('"keypadTones":false'));
+});
+
+describe('Dil ayarı', () => {
+  afterEach(() => {
+    act(() => updateSettings({ language: 'system' }));
+  });
+
+  it('varsayılan telefonun dilidir; seçilince arayüz hemen değişir', async () => {
+    expect(getSettings().language).toBe('system');
+    await render();
+    await press('More options');
+    await press('Settings');
+    await press('Türkçe');
+    expect(texts()).toContain('Tuş takımı sesleri');
+    expect(NativeAppSettings.setString).toHaveBeenLastCalledWith('settings', expect.stringContaining('"language":"tr"'));
+    await press('Telefonun dili');
+    expect(texts()).toContain('Keypad tones');
+  });
+});
+
+/** Yatay kaydırma: hareketi isteyen en içteki alan alır. */
+const swipe = (from: ReactTestRenderer.ReactTestInstance, dx: number) => {
+  const touch = (x: number, time: number) => ({
+    nativeEvent: { touches: [], changedTouches: [] },
+    touchHistory: {
+      numberActiveTouches: 1,
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: time,
+      touchBank: [
+        { touchActive: true, startPageX: 0, startPageY: 0, startTimeStamp: 1, currentPageX: x, currentPageY: 0, currentTimeStamp: time, previousPageX: 0, previousPageY: 0, previousTimeStamp: 1 },
+      ],
+    },
+  });
+  return act(async () => {
+    for (let node: ReactTestRenderer.ReactTestInstance | null = from; node; node = node.parent) {
+      const { onMoveShouldSetResponderCapture: capture, onMoveShouldSetResponder: wants } = node.props;
+      if (typeof node.type !== 'string' || !wants) {
+        continue;
+      }
+      node.props.onStartShouldSetResponderCapture?.(touch(0, 1));
+      capture?.(touch(dx, 20));
+      if (wants(touch(dx, 20))) {
+        node.props.onResponderGrant?.(touch(dx, 20));
+        node.props.onResponderMove?.(touch(dx * 2, 40));
+        node.props.onResponderRelease?.(touch(dx * 2, 60));
+        return;
+      }
+    }
+  });
+};
+const byLabel = (label: string) =>
+  tree.root.findAll(n => typeof n.type === 'string' && n.props.accessibilityLabel === label)[0];
+const goTo = async (tab: string) => {
+  const tabs = tree.root.findAll(
+    n => typeof n.props.onPress === 'function' && n.findAll(x => x.props.children === tab).length > 0,
+  );
+  await act(async () => {
+    tabs[tabs.length - 1].props.onPress({ preventDefault() {}, defaultPrevented: false });
+  });
+};
+
+describe('Kaydırma', () => {
+  beforeEach(() => {
+    contacts.list.mockResolvedValue([
+      { id: 1, name: 'Tek', starred: false, photo: '' },
+      { id: 2, name: 'Çift', starred: false, photo: '' },
+      { id: 3, name: 'Yok', starred: false, photo: '' },
+    ]);
+    contacts.listPhones.mockResolvedValue([
+      { contactId: 1, number: '555' },
+      { contactId: 2, number: '666' },
+      { contactId: 2, number: '777' },
+    ]);
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  });
+
+  it('Tuş takımında sola kaydırınca Son aramalar açılır', async () => {
+    await render();
+    expect(byLabel('Search')).toBeUndefined();
+    await swipe(byLabel('5'), -80);
+    expect(byLabel('Search')).toBeDefined();
+  });
+
+  it('kişide sağa kaydırınca aranır, sola kaydırınca mesaj açılır; varsayılan olarak açıktır', async () => {
+    expect(getSettings().swipeActions).toBe(true);
+    await render();
+    await goTo('Contacts');
+    await swipe(byLabel('Tek'), 80);
+    expect(control.placeCall).toHaveBeenCalledWith('555', null);
+    await swipe(byLabel('Tek'), -80);
+    expect(Linking.openURL).toHaveBeenCalledWith('sms:555');
+  });
+
+  it('liste kayarken geçilen harf indekste öne çıkar', async () => {
+    await render();
+    await goTo('Contacts');
+    const lists = tree.root.findAll(
+      n => typeof n.type === 'string' && typeof n.props.onScroll === 'function' && n.findAll(x => x.props.accessibilityLabel === 'Tek').length > 0,
+    );
+    const highlighted = () =>
+      tree.root
+        .findAll(n => (n.type as unknown) === Text && n.props.allowFontScaling === false)
+        .filter(n => StyleSheet.flatten(n.props.style).color === '#2F6FED')
+        .map(n => n.props.children);
+    const scrollTo = (y: number) =>
+      act(async () => {
+        lists[0].props.onScroll({
+          timeStamp: y,
+          nativeEvent: {
+            contentOffset: { x: 0, y },
+            contentSize: { width: 390, height: 900 },
+            layoutMeasurement: { width: 390, height: 300 },
+          },
+        });
+      });
+    expect(highlighted()).toEqual([]);
+    await scrollTo(1);
+    const first = highlighted();
+    await scrollTo(110);
+    expect(first).toHaveLength(1);
+    expect(highlighted()).toHaveLength(1);
+    expect(highlighted()).not.toEqual(first);
+  });
+
+  it('birden çok numarası olan kişide numara sorulur', async () => {
+    await render();
+    await goTo('Contacts');
+    await swipe(byLabel('Çift'), 80);
+    expect(control.placeCall).not.toHaveBeenCalled();
+    await press('777');
+    expect(control.placeCall).toHaveBeenCalledWith('777', null);
+  });
 });

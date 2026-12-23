@@ -17,6 +17,7 @@ import com.azatates.dialwise.specs.NativeCallControlSpec
 import com.azatates.dialwise.telecom.AudioInfo
 import com.azatates.dialwise.telecom.CallInfo
 import com.azatates.dialwise.telecom.CallManager
+import com.azatates.dialwise.telecom.SimAccounts
 import com.azatates.dialwise.telecom.SimCountry
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -131,25 +132,16 @@ class CallControlModule(reactContext: ReactApplicationContext) :
     override fun getAudioState(): WritableMap = CallManager.audioInfo().toMap()
 
     override fun getPhoneAccounts(promise: Promise) {
-        if (!hasPermission(Manifest.permission.READ_PHONE_STATE)) {
-            promise.resolve(Arguments.createArray())
-            return
+        val result = Arguments.createArray()
+        for (handle in SimAccounts.list(reactApplicationContext)) {
+            result.pushMap(
+                Arguments.createMap().apply {
+                    putString("id", formatAccountId(handle))
+                    putString("label", telecom.getPhoneAccount(handle)?.label?.toString().orEmpty())
+                },
+            )
         }
-        try {
-            val result = Arguments.createArray()
-            for (handle in telecom.callCapablePhoneAccounts) {
-                val label = telecom.getPhoneAccount(handle)?.label?.toString().orEmpty()
-                result.pushMap(
-                    Arguments.createMap().apply {
-                        putString("id", formatAccountId(handle))
-                        putString("label", label)
-                    },
-                )
-            }
-            promise.resolve(result)
-        } catch (e: SecurityException) {
-            promise.reject("E_PERMISSION", e.message, e)
-        }
+        promise.resolve(result)
     }
 
     // ---- CallManager.Listener → JS event'leri ----

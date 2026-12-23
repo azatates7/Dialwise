@@ -1,20 +1,37 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useI18n } from '../i18n';
+import { TKey, useI18n } from '../i18n';
+import { formatPhone } from '../native/CallControl';
 import type { PhoneAccount } from '../native/CallControl';
 import { useTheme } from '../theme';
 
-type Request = { accounts: PhoneAccount[]; resolve: (accountId: string | null) => void };
+type Option = { id: string; label: string };
+type Request = { title: TKey; options: Option[]; resolve: (id: string | null) => void };
 
 let showRequest: ((request: Request) => void) | null = null;
 
 /** SIM seçtirir. Vazgeçilirse null döner. */
 export function pickSim(accounts: PhoneAccount[]): Promise<string | null> {
-  return new Promise(resolve => (showRequest ? showRequest({ accounts, resolve }) : resolve(null)));
+  return pick(
+    'incall.selectSim',
+    accounts.map((a, i) => ({ id: a.id, label: a.label || `SIM ${i + 1}` })),
+  );
 }
 
-/** Uygulamanın kökünde bir kez bulunur; pickSim() çağrılınca açılır. */
+/** Kişinin birden çok numarası varsa seçtirir. Vazgeçilirse null döner. */
+export function pickNumber(numbers: readonly string[]): Promise<string | null> {
+  return pick(
+    'contacts.pickNumber',
+    numbers.map(number => ({ id: number, label: formatPhone(number) })),
+  );
+}
+
+function pick(title: TKey, options: Option[]): Promise<string | null> {
+  return new Promise(resolve => (showRequest ? showRequest({ title, options, resolve }) : resolve(null)));
+}
+
+/** Uygulamanın kökünde bir kez bulunur; pickSim() veya pickNumber() çağrılınca açılır. */
 export function SimPickerHost() {
   const { colors } = useTheme();
   const { t } = useI18n();
@@ -35,9 +52,9 @@ export function SimPickerHost() {
   if (!request) {
     return null;
   }
-  const close = (accountId: string | null) => {
+  const close = (id: string | null) => {
     setRequest(null);
-    request.resolve(accountId);
+    request.resolve(id);
   };
 
   return (
@@ -48,15 +65,15 @@ export function SimPickerHost() {
         onPress={() => close(null)}
       />
       <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + 16 }]}>
-        <Text style={[styles.title, { color: colors.textSecondary }]}>{t('incall.selectSim')}</Text>
-        {request.accounts.map((account, i) => (
+        <Text style={[styles.title, { color: colors.textSecondary }]}>{t(request.title)}</Text>
+        {request.options.map(option => (
           <Pressable
-            key={account.id}
+            key={option.id}
             accessibilityRole="button"
-            accessibilityLabel={account.label}
-            onPress={() => close(account.id)}
+            accessibilityLabel={option.label}
+            onPress={() => close(option.id)}
             style={({ pressed }) => [styles.item, pressed && { backgroundColor: colors.surfaceVariant }]}>
-            <Text style={[styles.label, { color: colors.textPrimary }]}>{account.label || `SIM ${i + 1}`}</Text>
+            <Text style={[styles.label, { color: colors.textPrimary }]}>{option.label}</Text>
           </Pressable>
         ))}
       </View>

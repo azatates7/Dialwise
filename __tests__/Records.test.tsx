@@ -133,6 +133,10 @@ describe('Otomatik kayıt ayarı', () => {
     await open('Settings');
     jest.mocked(PermissionsAndroid.check).mockResolvedValue(false);
     await press('Record calls automatically');
+    // Açıklama kabul edilir, sistem izni verilmez.
+    const buttons = jest.mocked(Alert.alert).mock.calls[0][2] as AlertButton[];
+    await act(async () => buttons[1].onPress?.());
+    expect(PermissionsAndroid.requestMultiple).toHaveBeenCalledWith(['android.permission.RECORD_AUDIO']);
     expect(getSettings().autoRecord).toBe('off');
   });
 
@@ -153,6 +157,11 @@ describe('Otomatik kayıt ayarı', () => {
     expect(getSettings().deleteAfterDays).toBe(30);
     expect(recordings.cleanUp).toHaveBeenCalled();
   });
+});
+
+it('Gizlilik politikası Ayarlardan açılır', async () => {
+  await open('Settings', 'Privacy policy');
+  expect(texts()).toContain("We don't collect your data");
 });
 
 it('Son aramalar satırından kayıt dinlenir', async () => {

@@ -1,0 +1,117 @@
+# Google Play'e yükleme
+
+Şartlar 23 Aralık 2026'da Play Console Yardım sayfalarından kontrol edildi.
+
+## 1. Yükleme anahtarı (bir kez)
+
+```bash
+./android/create-upload-key.sh
+```
+
+`android/dialwise-upload.keystore` dosyasını ve parolayı bilgisayar dışında bir yere yedekle. İkisi de git'e girmez.
+
+## 2. Paketi üret
+
+```bash
+cd android && ./gradlew :app:bundleRelease
+```
+
+Çıktı: `android/app/build/outputs/bundle/release/app-release.aab`
+
+Şu anki sürüm 2.0 (`versionCode` 2). Her yeni yüklemede `android/app/build.gradle` içindeki `versionCode` artırılmalı. Anahtar yokken üretilen paket debug anahtarıyla imzalanır ve Play onu reddeder.
+
+Telefondaki deneme sürümü farklı anahtarla imzalı. Play sürümünü kurmadan önce kaldırılmalı; içindeki kayıtlar silinir.
+
+## 3. Yayın sırası
+
+1. **Dahili test:** Paketi yükle, kendi telefonunda dene.
+2. **Kapalı test:** Kişisel geliştirici hesabı 13 Kasım 2023'ten sonra açıldıysa en az 12 kişi, 14 gün kesintisiz katılmalı.
+3. **Üretim:** Ardından üretim erişimi için başvurulur.
+
+## 4. Mağaza kaydı
+
+- **Kategori:** İletişim
+- **Uygulama ikonu:** `icon-512.png`
+- **Öne çıkan görsel:** `feature-tr.png`, `feature-en.png`
+- **Ekran görüntüleri:** En az 2 tane, telefondan alınmalı. `docs/previews/` gerçek ekran görüntüsü değildir, yükleme. Gerçek kişilerin adı ve numarası görünmesin.
+- **Gizlilik politikası:** `docs/privacy/index.html` herkese açık bir adreste yayınlanmalı (örneğin GitHub Pages). Metin `src/i18n` içinden gelir; değişirse `npm run privacy` çalıştır. Aynı metin uygulamada Ayarlar → Gizlilik politikası'nda.
+
+### Türkçe
+
+**Ad:** Rehberim: Telefon ve Kişiler
+
+**Kısa açıklama:** Aramaların, rehberin ve tuş takımın tek, sade ve çevrimdışı bir uygulamada.
+
+**Tam açıklama:**
+
+> Rehberim, telefonunun arama ve rehber uygulamasının yerine geçer. Çalışması için varsayılan telefon uygulaması olarak ayarlanması gerekir.
+>
+> Arama
+> • İsim önerileri sunan tuş takımı
+> • Kilit ekranında gelen aramayı cevaplama veya reddetme
+> • Hoparlör, sessiz, bekletme ve Bluetooth
+> • Çift SIM desteği
+>
+> Son aramalar ve kişiler
+> • Gelen, giden ve cevapsız aramalar gün gün
+> • Kaydırarak arama veya mesaj gönderme
+> • Türkçe alfabeye göre sıralama ve hızlı harf indeksi
+>
+> Arama kaydı (isteğe bağlı)
+> • Varsayılan olarak kapalıdır
+> • Yalnızca mikrofonla kaydeder; birçok telefonda Android görüşme sırasında mikrofonu kapattığı için kayıt sessiz olabilir
+> • Karşı tarafa haber vermek ve yasalara uymak senin sorumluluğundadır
+>
+> Gizlilik
+> • İnternet izni, reklam, hesap ve analiz yoktur
+> • Bilgilerin telefonundan çıkmaz
+
+### English
+
+**Name:** Dialwise: Phone & Contacts
+
+**Short description:** Your calls, contacts and keypad in one simple, offline phone app.
+
+**Full description:**
+
+> Dialwise replaces your phone's calling and contacts app. It needs to be set as your default phone app to work.
+>
+> Calls
+> • Keypad with name suggestions
+> • Answer or decline from the lock screen
+> • Speaker, mute, hold and Bluetooth
+> • Dual SIM support
+>
+> Recents and contacts
+> • Incoming, outgoing and missed calls, day by day
+> • Swipe to call or message
+> • Alphabetical contacts with a quick letter index
+>
+> Call recording (optional)
+> • Off by default
+> • Records with the microphone only; many phones block the microphone during calls, so recordings may be silent
+> • You're responsible for telling the other person and following the law
+>
+> Privacy
+> • No internet permission, ads, accounts or analytics
+> • Your information stays on your phone
+
+## 5. Beyanlar (Uygulama içeriği)
+
+| Beyan | Cevap |
+|---|---|
+| Arama geçmişi izni (`READ_CALL_LOG`) | "Default Phone handler". Uygulama geçmişi yalnızca varsayılan telefon uygulamasıyken ister ve okur. |
+| Ön plan servisi: `phoneCall` | Kullanıcının başlattığı veya cevapladığı görüşme sürerken çalışır. |
+| Ön plan servisi: `microphone` | Kullanıcı kaydı açtığında görüşmeyi kaydeder. |
+| Tam ekran bildirimi | Gelen arama ekranı; uygulamanın temel işlevi arama almak. |
+| Veri güvenliği | Veri toplanmıyor ve paylaşılmıyor: her şey cihazda kalıyor, internet izni yok. |
+| Reklam | Yok |
+| Hedef kitle | 18 yaş ve üzeri |
+
+**İnceleme videosu** şunları göstermeli: varsayılan telefon uygulaması yapma, arama yapma ve alma, son aramalar listesi, mikrofon açıklaması ve kullanıcının Kayıt'a basması.
+
+## 6. Yayından önce kalanlar
+
+- [ ] Kayıtta ses olup olmadığını telefonda dene. Sessizse özelliği çıkarmak daha güvenli: çalışmayan özellik ve mikrofon izni incelemede ret sebebi olabilir.
+- [ ] Faz 6: ikinci gelen aramada "Beklet ve cevapla" / "Sonlandır ve cevapla"
+- [ ] `docs/test-checklist.md` maddeleri

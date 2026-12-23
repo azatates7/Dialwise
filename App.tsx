@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { StatusBar } from 'react-native';
+import { StatusBar, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabBar, BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { RootStackParamList, TabParamList } from './src/app/navigation';
 import { SimPickerHost } from './src/components/SimPicker';
+import { TabSwipe } from './src/components/TabSwipe';
 import { useDefaultDialer } from './src/hooks/UseDefaultDialer';
 import { I18nProvider, useI18n } from './src/i18n';
 import { requestCallPermissions } from './src/native/Permissions';
@@ -14,6 +15,7 @@ import { ContactDetailScreen } from './src/screens/contactDetail/ContactDetailSc
 import { ContactsScreen } from './src/screens/contacts/ContactsScreen';
 import { KeypadScreen } from './src/screens/keypad/KeypadScreen';
 import { OnboardingScreen } from './src/screens/onboarding/OnboardingScreen';
+import { PrivacyScreen } from './src/screens/privacy/PrivacyScreen';
 import { RecentsScreen } from './src/screens/recents/RecentsScreen';
 import { RecordsScreen } from './src/screens/records/RecordsScreen';
 import { AutoRecordContactsScreen } from './src/screens/settings/AutoRecordContactsScreen';
@@ -23,13 +25,42 @@ import { navigationTheme, useTheme } from './src/theme';
 const Tab = createBottomTabNavigator<TabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+type TabNavigation = {
+  getState: () => { index: number; routes: readonly { name: string }[] };
+  navigate: (name: never) => void;
+};
+
+/** Komşu sekmeye geçer; ilk ve son sekmede bir şey yapmaz. */
+function switchTab(navigation: TabNavigation, step: 1 | -1) {
+  const { index, routes } = navigation.getState();
+  const next = routes[index + step];
+  if (next) {
+    navigation.navigate(next.name as never);
+  }
+}
+
+const renderTabBar = (props: BottomTabBarProps) => (
+  <TabSwipe onSwipe={step => switchTab(props.navigation, step)}>
+    <BottomTabBar {...props} />
+  </TabSwipe>
+);
+
+const renderTabScreen = ({ children, navigation }: { children: React.ReactElement; navigation: TabNavigation }) => (
+  <TabSwipe style={styles.fill} onSwipe={step => switchTab(navigation, step)}>
+    {children}
+  </TabSwipe>
+);
+
 function Tabs() {
   const { colors } = useTheme();
   const { t } = useI18n();
   return (
     <Tab.Navigator
+      tabBar={renderTabBar}
+      screenLayout={renderTabScreen}
       screenOptions={{
         headerShown: false,
+        animation: 'shift',
         // Kişilerde arama yaparken sekmeler klavyenin üstüne çıkmasın.
         tabBarHideOnKeyboard: true,
         tabBarIconStyle: { display: 'none' },
@@ -88,6 +119,7 @@ function Root() {
           options={{ title: t('settings.recordContacts') }}
         />
         <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t('menu.settings') }} />
+        <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: t('privacy.title') }} />
       </Stack.Navigator>
       <SimPickerHost />
     </NavigationContainer>
@@ -103,3 +135,5 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

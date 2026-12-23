@@ -14,6 +14,7 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.azatates.dialwise.AppLanguage
 import com.azatates.dialwise.R
 import com.azatates.dialwise.telecom.InCallActivity
 
@@ -41,7 +42,7 @@ object RecordingNotifications {
         ongoingChannel(context)
         return NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(context.getString(R.string.recording_call))
+            .setContentTitle(AppLanguage.localized(context).getString(R.string.recording_call))
             .setOngoing(true)
             .setContentIntent(
                 PendingIntent.getActivity(context, 0, InCallActivity.intent(context), PendingIntent.FLAG_IMMUTABLE),
@@ -71,10 +72,10 @@ object RecordingNotifications {
             return
         }
         channel(context, CHANNEL_ALERTS, R.string.channel_recording_alerts, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-        val message = context.getString(text)
+        val message = AppLanguage.localized(context).getString(text)
         val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(context.getString(title))
+            .setContentTitle(AppLanguage.localized(context).getString(title))
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             // Görüşme sırasında çıkabildiği için ses çıkarmaz.
@@ -86,7 +87,7 @@ object RecordingNotifications {
 
     private fun channel(context: Context, id: String, @StringRes name: Int, importance: Int) {
         NotificationManagerCompat.from(context).createNotificationChannel(
-            NotificationChannelCompat.Builder(id, importance).setName(context.getString(name)).build(),
+            NotificationChannelCompat.Builder(id, importance).setName(AppLanguage.localized(context).getString(name)).build(),
         )
     }
 }

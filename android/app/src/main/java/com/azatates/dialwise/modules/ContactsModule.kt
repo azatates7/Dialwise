@@ -12,6 +12,7 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Contacts
 import android.telephony.PhoneNumberUtils
 import androidx.core.content.ContextCompat
+import com.azatates.dialwise.AppLanguage
 import com.azatates.dialwise.contacts.ContactLookup
 import com.azatates.dialwise.specs.NativeContactsSpec
 import com.facebook.react.bridge.Arguments
@@ -38,7 +39,7 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
     private var observing = false
 
     @Volatile private var contacts: List<Row>? = null
-    @Volatile private var contactsLanguage: String? = null
+    @Volatile private var contactsTurkish = false
     @Volatile private var phones: List<PhoneRow>? = null
 
     private val notifyChanged = Runnable { emitOnContactsChanged() }
@@ -64,11 +65,11 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
     }
 
     override fun list(page: ReadableMap, promise: Promise) = read(promise) {
-        val language = Locale.getDefault().language
-        val all = contacts?.takeIf { contactsLanguage == language }
-            ?: readContacts().also {
+        val turkish = AppLanguage.isTurkish(reactApplicationContext)
+        val all = contacts?.takeIf { contactsTurkish == turkish }
+            ?: readContacts(turkish).also {
                 contacts = it
-                contactsLanguage = language
+                contactsTurkish = turkish
             }
         Arguments.createArray().apply { all.page(page).forEach { pushMap(it.toMap()) } }
     }
@@ -133,7 +134,7 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
         observing = true
     }
 
-    private fun readContacts(): List<Row> {
+    private fun readContacts(turkish: Boolean): List<Row> {
         val rows = ArrayList<Row>()
         resolver.query(Contacts.CONTENT_URI, CONTACT_COLUMNS, null, null, null)?.use { c ->
             while (c.moveToNext()) {
@@ -144,7 +145,6 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
             }
         }
         // Türkçede Ç, C'den sonra gelir; I ve İ ayrı harflerdir.
-        val turkish = Locale.getDefault().language == "tr"
         val collator = Collator.getInstance(if (turkish) Locale("tr") else Locale.ENGLISH)
         return rows.map { collator.getCollationKey(it.name) to it }.sortedBy { it.first }.map { it.second }
     }
@@ -172,6 +172,7 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
             } ?: return null
 
         val numbers = Arguments.createArray()
+        val resources = AppLanguage.localized(reactApplicationContext).resources
         val seen = HashSet<String>()
         resolver.query(
             Phone.CONTENT_URI,
@@ -183,7 +184,7 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
             while (c.moveToNext()) {
                 val number = c.getString(1) ?: continue
                 if (!seen.add(comparable(number, c.getString(2)))) continue
-                val label = Phone.getTypeLabel(reactApplicationContext.resources, c.getInt(3), c.getString(4))
+                val label = Phone.getTypeLabel(resources, c.getInt(3), c.getString(4))
                 numbers.pushMap(
                     Arguments.createMap().apply {
                         putString("number", number)

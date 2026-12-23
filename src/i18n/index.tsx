@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { AppState } from 'react-native';
 import en from './en.json';
 import tr from './tr.json';
+import { useSettings } from '../store/settings';
 import { Lang, langFromLocale } from './format';
 
 export * from './format';
@@ -33,20 +34,21 @@ export function translate(lang: Lang, key: TKey, params?: Record<string, string 
 
 const LangContext = createContext<Lang>('en');
 
-/** Dili sağlar; uygulama öne geldiğinde sistem dilini yeniden okur. */
+/** Ayarlar'da seçilen dili, seçilmediyse sistem dilini sağlar. Sistem dili uygulama öne gelince yeniden okunur. */
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLang] = useState<Lang>(detectLang);
+  const { language } = useSettings();
+  const [systemLang, setSystemLang] = useState<Lang>(detectLang);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') {
-        setLang(detectLang());
+        setSystemLang(detectLang());
       }
     });
     return () => sub.remove();
   }, []);
 
-  return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
+  return <LangContext.Provider value={language === 'system' ? systemLang : language}>{children}</LangContext.Provider>;
 }
 
 export function useI18n() {

@@ -1,18 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { NavigationProp, useNavigation } from '@react-navigation/native';
+import type { RootStackParamList } from '../../app/navigation';
 import { useDefaultDialer } from '../../hooks/UseDefaultDialer';
-import { useI18n } from '../../i18n';
+import { TKey, useI18n } from '../../i18n';
 import { CallControl, PhoneAccount } from '../../native/CallControl';
-import { updateSettings, useSettings } from '../../store/settings';
+import { refreshContacts } from '../../store/contacts';
+import { appVersion, LanguageSetting, updateSettings, useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
 import { RecordingSettings } from './RecordingSettings';
-import { Choice, settingStyles, Toggle } from './SettingRows';
+import { Choice, LinkRow, settingStyles, Toggle } from './SettingRows';
 
-/** Ayarlar: "Arama" ve en altta "Arama kaydı" bölümü. Dil ve tema sistemi takip eder. */
+const LANGUAGES: [LanguageSetting, TKey][] = [
+  ['system', 'settings.languageSystem'],
+  ['tr', 'settings.languageTurkish'],
+  ['en', 'settings.languageEnglish'],
+];
+
+/** Ayarlar: "Arama" ve en altta "Arama kaydı" bölümü. Tema sistemi takip eder. */
 export function SettingsScreen() {
   const { colors } = useTheme();
   const { t } = useI18n();
   const settings = useSettings();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { isDefault, request } = useDefaultDialer();
   const [accounts, setAccounts] = useState<PhoneAccount[]>([]);
 
@@ -81,7 +91,34 @@ export function SettingsScreen() {
           </View>
         </>
       )}
+      <Text style={[settingStyles.section, { color: colors.textSecondary }]}>{t('settings.language')}</Text>
+      <View style={[settingStyles.card, { backgroundColor: colors.surface }]}>
+        {LANGUAGES.map(([language, title]) => (
+          <Choice
+            key={language}
+            title={t(title)}
+            selected={settings.language === language}
+            onPress={() => {
+              updateSettings({ language });
+              // Rehberin sırası dile bağlı.
+              refreshContacts();
+            }}
+          />
+        ))}
+      </View>
+
       <RecordingSettings />
+
+      <Text style={[settingStyles.section, { color: colors.textSecondary }]}>{t('settings.about')}</Text>
+      <View style={[settingStyles.card, { backgroundColor: colors.surface }]}>
+        <LinkRow title={t('privacy.title')} onPress={() => navigation.navigate('Privacy')} />
+        <View style={settingStyles.row}>
+          <View style={settingStyles.texts}>
+            <Text style={[settingStyles.title, { color: colors.textPrimary }]}>{t('settings.version')}</Text>
+            <Text style={{ color: colors.textSecondary }}>{appVersion()}</Text>
+          </View>
+        </View>
+      </View>
     </ScrollView>
   );
 }

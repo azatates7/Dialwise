@@ -11,6 +11,8 @@ export function CallLogNotice({ status, emptyText, onAllow, onRetry }: Props) {
   switch (status) {
     case 'loading':
       return null;
+    case 'notDefault':
+      return <Notice text={t('recents.notDefault')} action={t('onboarding.action')} onAction={onAllow} />;
     case 'denied':
       return <Notice text={t('recents.permission')} action={t('recents.allow')} onAction={onAllow} />;
     case 'error':

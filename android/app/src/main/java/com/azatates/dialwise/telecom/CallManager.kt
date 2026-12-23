@@ -78,6 +78,7 @@ object CallManager {
         calls[id] = call
         val callback = object : Call.Callback() {
             override fun onStateChanged(call: Call, state: Int) {
+                selectOnlySim(call, state)
                 val info = toInfo(id, call)
                 listeners.forEach { it.onCallStateChanged(info) }
             }
@@ -93,6 +94,8 @@ object CallManager {
         call.registerCallback(callback, mainHandler)
         val info = toInfo(id, call)
         listeners.forEach { it.onCallAdded(info) }
+        @Suppress("DEPRECATION") // Call.Details.getState Android 12+
+        selectOnlySim(call, call.state)
         resolveName(id, call)
     }
 
@@ -109,6 +112,13 @@ object CallManager {
         lastAudio = state
         val audio = audioInfo()
         listeners.forEach { it.onAudioStateChanged(audio) }
+    }
+
+    /** Sistem SIM seçilmesini bekliyorsa ve tek SIM varsa kullanıcıya sorulmaz. */
+    private fun selectOnlySim(call: Call, state: Int) {
+        if (state != Call.STATE_SELECT_PHONE_ACCOUNT) return
+        val sim = service?.let { SimAccounts.list(it) }?.singleOrNull() ?: return
+        call.phoneAccountSelected(sim, false)
     }
 
     // ---- CallControlModule'den gelenler ----

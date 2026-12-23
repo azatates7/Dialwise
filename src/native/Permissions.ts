@@ -2,7 +2,7 @@ import { Linking, PermissionsAndroid, Permission, Platform } from 'react-native'
 
 /**
  * Telefon uygulaması için gereken çalışma zamanı izinleri.
- * Mikrofon (RECORD_AUDIO) burada istenmez: kayıt ilk kez açıldığında istenir (requestMicrophonePermission).
+ * Mikrofon (RECORD_AUDIO) burada istenmez: kayıt ilk kez açıldığında istenir (useMicrophonePermission).
  */
 export async function requestCallPermissions(): Promise<boolean> {
   const permissions: Permission[] = [
@@ -44,11 +44,12 @@ export function requestContactsPermission(): Promise<void> {
   return requestOrOpenSettings([PermissionsAndroid.PERMISSIONS.READ_CONTACTS]);
 }
 
-/** Kayıt için mikrofon izni. İzin varsa hemen, yoksa kullanıcı verirse true. */
+export function hasMicrophonePermission(): Promise<boolean> {
+  return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+}
+
+/** Doğrudan çağrılmaz: önce açıklama gösteren useMicrophonePermission kullanılır. */
 export async function requestMicrophonePermission(): Promise<boolean> {
-  const { RECORD_AUDIO } = PermissionsAndroid.PERMISSIONS;
-  if (!(await PermissionsAndroid.check(RECORD_AUDIO))) {
-    await requestOrOpenSettings([RECORD_AUDIO]);
-  }
-  return PermissionsAndroid.check(RECORD_AUDIO);
+  await requestOrOpenSettings([PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]);
+  return hasMicrophonePermission();
 }

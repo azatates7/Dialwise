@@ -28,7 +28,7 @@ jest.mock('./src/specs/NativeContacts', () => ({
 }));
 jest.mock('./src/specs/NativeAppSettings', () => ({
   __esModule: true,
-  default: { getString: jest.fn(() => null), setString: jest.fn() },
+  default: { getString: jest.fn(() => null), setString: jest.fn(), getVersion: jest.fn(() => '2.0') },
 }));
 jest.mock('./src/specs/NativeRecordings', () => {
   const subscription = () => ({ remove: jest.fn() });

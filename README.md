@@ -1,97 +1,75 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Dialwise / Rehberim
 
-# Getting Started
+Android için sade ve çevrimdışı telefon uygulaması. Tuş takımı, son aramalar, kişiler ve görüşme ekranı tek yerde. Telefon Türkçeyse **Rehberim**, değilse **Dialwise** adıyla görünür.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+**Sürüm:** 2.0 · **Android:** 10 ve üzeri · [Gizlilik politikası](PRIVACY.md)
 
-## Step 1: Start Metro
+![Rehberim](docs/play-store/feature-tr.png)
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Özellikler
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+- **Tuş takımı:** T9 ile kişi önerisi, tuş sesleri, `tel:` bağlantılarını açma
+- **Son aramalar:** güne göre gruplu liste, cevapsızlar filtresi, arama detayı
+- **Kişiler:** arama, favoriler, Türkçe alfabeye göre harf dizini; liste kayarken geçilen harf parlar
+- **Kaydırma:** Son aramalar ve Kişiler'de sağa kaydırınca arar, sola kaydırınca SMS açar (varsayılan olarak açık). Alt menüde kaydırınca sekme değişir
+- **Görüşme ekranı:** cevaplama, reddetme, sessiz, hoparlör, Bluetooth, bekletme, tuşlama
+- **SIM:** tek SIM varsa hiç sorulmaz; birden çoksa varsayılan seçilebilir
+- **Arama kaydı:** varsayılan olarak kapalı; elle, tüm aramalar veya seçilen kişiler için
+- **Dil ve tema:** Türkçe ve İngilizce, açık ve koyu tema. İkisi de telefonu takip eder; dil Ayarlar'dan değiştirilebilir
+
+## Bilinen sınırlar
+
+- Kayıt yalnızca mikrofonla yapılır. Android 10 ve üzeri, görüşme sırasında mikrofonu çoğu telefonda kapatır; kayıt sessiz olabilir. Ayrıntı: [docs/existing-recorder.md](docs/existing-recorder.md)
+- Görüşme sürerken gelen ikinci arama için "Beklet ve cevapla" ve "Sonlandır ve cevapla" henüz yok.
+
+## Kurulum
+
+Node.js 22.11 veya üzeri, JDK 17 ve Android SDK gerekir.
 
 ```sh
-# Using npm
+npm install
 npm start
-
-# OR using Yarn
-yarn start
 ```
 
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
+Ayrı bir terminalde, bağlı telefon veya emülatörle:
 
 ```sh
-# Using npm
 npm run android
-
-# OR using Yarn
-yarn android
 ```
 
-### iOS
+Uygulamanın çalışması için varsayılan telefon uygulaması yapılması gerekir. APK elle yüklendiyse Android bunu engelleyebilir: Ayarlar → Uygulamalar → Rehberim → ⋮ → **Kısıtlanmış ayarlara izin ver**.
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+## Kontroller
 
 ```sh
-bundle install
+npx tsc --noEmit
+npm run lint
+npm test
 ```
 
-Then, and every time you update your native dependencies, run:
+Telefonda denenecekler: [docs/test-checklist.md](docs/test-checklist.md)
+
+## Yayın paketi
 
 ```sh
-bundle exec pod install
+cd android
+./gradlew :app:bundleRelease
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+İmza anahtarı, mağaza metinleri ve Play beyanları: [docs/play-store/README.md](docs/play-store/README.md)
 
-```sh
-# Using npm
-npm run ios
+Sürüm `android/app/build.gradle` içindeki `versionName` ve `versionCode` ile belirlenir. Ayarlar → Hakkında aynı değeri gösterir.
 
-# OR using Yarn
-yarn ios
-```
+## Proje yapısı
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+| Klasör | İçerik |
+|---|---|
+| `src/screens` | Ekranlar |
+| `src/components`, `src/hooks` | Ortak bileşenler ve mantık |
+| `src/specs`, `src/native` | Native modül tanımları ve sarmalayıcıları |
+| `src/i18n` | Türkçe ve İngilizce metinler |
+| `android/app/src/main/java/com/azatates/dialwise` | Kotlin: çağrılar, bildirimler, kayıt, rehber |
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+## Gizlilik
 
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Uygulamanın yayın sürümünde internet izni yoktur; hiçbir veri telefondan çıkmaz. Politika metni `src/i18n` dosyalarındadır. Değişince `npm run privacy` komutu [PRIVACY.md](PRIVACY.md) ve [docs/privacy/index.html](docs/privacy/index.html) dosyalarını yeniden üretir.

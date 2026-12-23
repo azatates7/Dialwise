@@ -45,6 +45,18 @@ export function Choice({ title, selected, onPress }: { title: string; selected: 
   );
 }
 
+export function LinkRow({ title, detail, onPress }: { title: string; detail?: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={settingStyles.row}>
+      <View style={settingStyles.texts}>
+        <Text style={[settingStyles.title, { color: colors.textPrimary }]}>{title}</Text>
+        {detail && <Text style={{ color: colors.textSecondary }}>{detail}</Text>}
+      </View>
+    </Pressable>
+  );
+}
+
 export const settingStyles = StyleSheet.create({
   section: { fontSize: 14, fontWeight: '600', paddingHorizontal: 12, paddingTop: 20, paddingBottom: 8 },
   card: { borderRadius: 24, paddingVertical: 4 },

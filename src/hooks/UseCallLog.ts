@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { CallLog, CallLogEntry } from '../native/CallLog';
 import { Contacts } from '../native/Contacts';
+import { DialerRole } from '../native/DialerRole';
 import { Recordings } from '../native/Recordings';
 import { hasCallLogPermission, requestCallLogPermission } from '../native/Permissions';
 
@@ -9,7 +10,7 @@ const PAGE_SIZE = 50;
 // Native modülün tek sorguda döndürdüğü üst sınır.
 const MAX_RELOAD = 500;
 
-export type CallLogStatus = 'loading' | 'ready' | 'denied' | 'error';
+export type CallLogStatus = 'loading' | 'notDefault' | 'ready' | 'denied' | 'error';
 
 type State = { status: CallLogStatus; entries: CallLogEntry[]; hasMore: boolean };
 
@@ -43,6 +44,11 @@ export function useCallLog({ missedOnly = false, numbers }: Options = {}) {
       }
     };
     try {
+      // Play politikası: arama geçmişi yalnızca varsayılan telefon uygulamasıyken istenir ve okunur.
+      if (!DialerRole.isDefault()) {
+        apply({ status: 'notDefault', entries: [], hasMore: false });
+        return;
+      }
       if (!(await hasCallLogPermission())) {
         apply({ status: 'denied', entries: [], hasMore: false });
         return;
@@ -106,7 +112,9 @@ export function useCallLog({ missedOnly = false, numbers }: Options = {}) {
   }, [reload]);
 
   const requestPermission = useCallback(async () => {
-    await requestCallLogPermission();
+    if (DialerRole.isDefault() || (await DialerRole.request())) {
+      await requestCallLogPermission();
+    }
     await reload();
   }, [reload]);
 

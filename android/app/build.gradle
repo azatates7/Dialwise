@@ -72,6 +72,13 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// Play yükleme anahtarı. create-upload-key.sh oluşturur; git'e girmez.
+def uploadKeyFile = rootProject.file("keystore.properties")
+def uploadKey = new Properties()
+if (uploadKeyFile.exists()) {
+    uploadKeyFile.withInputStream { uploadKey.load(it) }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -82,8 +89,8 @@ android {
         applicationId "com.azatates.dialwise"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "2.0"
     }
     signingConfigs {
         debug {
@@ -92,15 +99,22 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (uploadKeyFile.exists()) {
+            release {
+                storeFile rootProject.file(uploadKey['storeFile'])
+                storePassword uploadKey['password']
+                keyAlias uploadKey['keyAlias']
+                keyPassword uploadKey['password']
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Yükleme anahtarı yoksa deneme için debug anahtarıyla imzalanır; Play bunu kabul etmez.
+            signingConfig uploadKeyFile.exists() ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
@@ -116,4 +130,10 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+}
+
+// React Native eklentisi yalnızca js/ts dosyalarını izler. Bu olmadan yalnızca çeviri (json)
+// değiştiğinde paket eski metinlerle üretilir.
+tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
+    inputs.dir(rootProject.file("../src/i18n"))
 }

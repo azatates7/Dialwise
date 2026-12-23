@@ -2,6 +2,7 @@ package com.azatates.dialwise.modules
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.azatates.dialwise.BuildConfig
 import com.azatates.dialwise.specs.NativeAppSettingsSpec
 import com.facebook.react.bridge.ReactApplicationContext
 
@@ -12,6 +13,8 @@ class AppSettingsModule(reactContext: ReactApplicationContext) : NativeAppSettin
     override fun getString(key: String): String? = prefs.getString(key, null)
 
     override fun setString(key: String, value: String) = prefs.edit().putString(key, value).apply()
+
+    override fun getVersion(): String = BuildConfig.VERSION_NAME
 
     companion object {
         const val NAME = NativeAppSettingsSpec.NAME

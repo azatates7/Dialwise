@@ -1,13 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { NavigationProp, useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { RootStackParamList } from '../../app/navigation';
+import { useMicrophonePermission } from '../../hooks/UseMicrophonePermission';
 import { formatBytes, useI18n } from '../../i18n';
-import { requestMicrophonePermission } from '../../native/Permissions';
 import { Recordings, StorageUsage } from '../../native/Recordings';
 import { AutoRecordMode, updateSettings, useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
-import { Choice, settingStyles as shared, Toggle } from './SettingRows';
+import { Choice, LinkRow, settingStyles as shared, Toggle } from './SettingRows';
 
 const KEEP_DAYS = [0, 30, 90, 365];
 
@@ -17,6 +17,7 @@ export function RecordingSettings() {
   const { t, lang } = useI18n();
   const { autoRecord, deleteAfterDays } = useSettings();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const askMicrophone = useMicrophonePermission();
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [contactCount, setContactCount] = useState(0);
 
@@ -39,7 +40,7 @@ export function RecordingSettings() {
 
   const toggle = async (on: boolean) => {
     // İzin verilmezse anahtar kapalı kalır.
-    if (!on || (await requestMicrophonePermission())) {
+    if (!on || (await askMicrophone())) {
       updateSettings({ autoRecord: on ? 'all' : 'off' });
     }
   };
@@ -117,18 +118,6 @@ export function RecordingSettings() {
         )}
       </View>
     </>
-  );
-}
-
-function LinkRow({ title, detail, onPress }: { title: string; detail: string; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={shared.row}>
-      <View style={shared.texts}>
-        <Text style={[shared.title, { color: colors.textPrimary }]}>{title}</Text>
-        <Text style={{ color: colors.textSecondary }}>{detail}</Text>
-      </View>
-    </Pressable>
   );
 }
 

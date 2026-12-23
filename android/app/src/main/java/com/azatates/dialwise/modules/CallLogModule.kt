@@ -21,6 +21,7 @@ import com.azatates.dialwise.contacts.ContactLookup
 import com.azatates.dialwise.recording.RecordedCalls
 import com.azatates.dialwise.recording.RecordingsDb
 import com.azatates.dialwise.specs.NativeCallLogSpec
+import com.azatates.dialwise.telecom.SimAccounts
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -49,6 +50,12 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
     }
 
     override fun query(options: ReadableMap, promise: Promise) {
+        // Play politikası: arama geçmişine yalnızca varsayılan telefon uygulamasıyken erişilebilir.
+        val telecom = reactApplicationContext.getSystemService(TelecomManager::class.java)
+        if (telecom?.defaultDialerPackage != reactApplicationContext.packageName) {
+            promise.reject("E_NOT_DEFAULT", "The app is not the default phone app")
+            return
+        }
         if (!hasPermission(Manifest.permission.READ_CALL_LOG)) {
             promise.reject("E_PERMISSION", "READ_CALL_LOG permission is not granted")
             return
@@ -151,17 +158,10 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
     }
 
     /** SIM hesabı → yuva numarası. Tek SIM varsa rozet gerekmediği için boş döner. */
-    @SuppressLint("MissingPermission")
     private fun simSlots(): Map<PhoneAccountHandle, Int> {
-        if (!hasPermission(Manifest.permission.READ_PHONE_STATE)) return emptyMap()
-        return try {
-            val accounts = reactApplicationContext.getSystemService(TelecomManager::class.java)
-                ?.callCapablePhoneAccounts.orEmpty()
-            if (accounts.size < 2) return emptyMap()
-            accounts.withIndex().associate { (index, handle) -> handle to (slotOf(handle) ?: (index + 1)) }
-        } catch (e: SecurityException) {
-            emptyMap()
-        }
+        val accounts = SimAccounts.list(reactApplicationContext)
+        if (accounts.size < 2) return emptyMap()
+        return accounts.withIndex().associate { (index, handle) -> handle to (slotOf(handle) ?: (index + 1)) }
     }
 
     @SuppressLint("MissingPermission")

@@ -3,15 +3,16 @@ import { pickSim } from '../components/SimPicker';
 import { getSettings } from '../store/settings';
 import { CallControl } from './CallControl';
 
-/** Hangi SIM ile aranacağı: tek SIM'de sisteme bırakılır, çift SIM'de ayar veya kullanıcının seçimi. */
+/** Hangi SIM ile aranacağı: tek SIM varsa sorulmaz, çift SIM'de ayar veya kullanıcının seçimi. */
 async function chooseAccount(number: string): Promise<{ cancelled: boolean; accountId: string | null }> {
   // Acil aramada araya hiçbir soru girmez; SIM'i sistem seçer.
   if (CallControl.isEmergencyNumber(number)) {
     return { cancelled: false, accountId: null };
   }
   const accounts = await CallControl.getPhoneAccounts().catch(() => []);
+  // Tek SIM açıkça iletilir; yoksa sistem internet araması hesapları yüzünden hangisi olduğunu sorabilir.
   if (accounts.length < 2) {
-    return { cancelled: false, accountId: null };
+    return { cancelled: false, accountId: accounts[0]?.id ?? null };
   }
   const { defaultSim } = getSettings();
   if (accounts.some(a => a.id === defaultSim)) {
