@@ -5,10 +5,17 @@ import { useTheme } from '../theme';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
 
-type Props = { value: string; onChange: (text: string) => void; autoFocus?: boolean; onClose?: () => void };
+type Props = {
+  value: string;
+  onChange: (text: string) => void;
+  /** Verilmezse "Ara". */
+  placeholder?: string;
+  autoFocus?: boolean;
+  onClose?: () => void;
+};
 
 /** Arama alanı. onClose verilirse ✕ alanı kapatır, verilmezse yalnızca metni siler. */
-export function SearchField({ value, onChange, autoFocus, onClose }: Props) {
+export function SearchField({ value, onChange, placeholder, autoFocus, onClose }: Props) {
   const { colors } = useTheme();
   const { t } = useI18n();
   return (
@@ -18,7 +25,7 @@ export function SearchField({ value, onChange, autoFocus, onClose }: Props) {
         accessibilityLabel={t('common.search')}
         value={value}
         onChangeText={onChange}
-        placeholder={t('common.search')}
+        placeholder={placeholder ?? t('common.search')}
         placeholderTextColor={colors.textSecondary}
         autoFocus={autoFocus}
         autoCorrect={false}
@@ -38,6 +45,13 @@ export function SearchField({ value, onChange, autoFocus, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', height: 48, borderRadius: 24, paddingLeft: 16, marginHorizontal: 16 },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 48,
+    borderRadius: 24,
+    paddingLeft: 16,
+    marginHorizontal: 16,
+  },
   input: { flex: 1, fontSize: 16, paddingHorizontal: 10, paddingVertical: 0 },
 });

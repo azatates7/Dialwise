@@ -9,7 +9,8 @@ import { useTheme } from '../theme';
 type Option = { id: string; label: string };
 type Request = { title: TKey; options: Option[]; resolve: (id: string | null) => void };
 
-let showRequest: ((request: Request) => void) | null = null;
+// Kişi seçme ekranı ayrı bir kökte açılır; en son açılan kök yanıt verir.
+const hosts: ((request: Request) => void)[] = [];
 
 /** SIM seçtirir. Vazgeçilirse null döner. */
 export function pickSim(accounts: PhoneAccount[]): Promise<string | null> {
@@ -27,11 +28,22 @@ export function pickNumber(numbers: readonly string[]): Promise<string | null> {
   );
 }
 
-function pick(title: TKey, options: Option[]): Promise<string | null> {
-  return new Promise(resolve => (showRequest ? showRequest({ title, options, resolve }) : resolve(null)));
+/** Hatırlatma saati. 'other': kullanıcı saati kendisi seçecek. Vazgeçilirse null döner. */
+export function pickReminder(options: Option[]): Promise<string | null> {
+  return pick('followUp.remind', [...options, { id: 'other', label: '' }]);
 }
 
-/** Uygulamanın kökünde bir kez bulunur; pickSim() veya pickNumber() çağrılınca açılır. */
+/** Kısa bir seçenek listesi. Vazgeçilirse null döner. */
+export function pickOption(title: TKey, options: Option[]): Promise<string | null> {
+  return pick(title, options);
+}
+
+function pick(title: TKey, options: Option[]): Promise<string | null> {
+  const show = hosts[hosts.length - 1];
+  return new Promise(resolve => (show ? show({ title, options, resolve }) : resolve(null)));
+}
+
+/** Uygulamanın kökünde bir kez bulunur; pickSim(), pickNumber() veya pickReminder() çağrılınca açılır. */
 export function SimPickerHost() {
   const { colors } = useTheme();
   const { t } = useI18n();
@@ -39,19 +51,21 @@ export function SimPickerHost() {
   const [request, setRequest] = useState<Request | null>(null);
 
   useEffect(() => {
-    showRequest = next =>
+    const show = (next: Request) =>
       setRequest(previous => {
         previous?.resolve(null);
         return next;
       });
+    hosts.push(show);
     return () => {
-      showRequest = null;
+      hosts.splice(hosts.indexOf(show), 1);
     };
   }, []);
 
   if (!request) {
     return null;
   }
+  const labelOf = (option: Option) => (option.id === 'other' ? t('followUp.pick') : option.label);
   const close = (id: string | null) => {
     setRequest(null);
     request.resolve(id);
@@ -70,10 +84,11 @@ export function SimPickerHost() {
           <Pressable
             key={option.id}
             accessibilityRole="button"
-            accessibilityLabel={option.label}
+            accessibilityLabel={labelOf(option)}
             onPress={() => close(option.id)}
-            style={({ pressed }) => [styles.item, pressed && { backgroundColor: colors.surfaceVariant }]}>
-            <Text style={[styles.label, { color: colors.textPrimary }]}>{option.label}</Text>
+            style={({ pressed }) => [styles.item, pressed && { backgroundColor: colors.surfaceVariant }]}
+          >
+            <Text style={[styles.label, { color: colors.textPrimary }]}>{labelOf(option)}</Text>
           </Pressable>
         ))}
       </View>

@@ -8,6 +8,12 @@ import android.database.sqlite.SQLiteOpenHelper
 
 data class Note(val id: Long, val text: String, val createdAt: Long)
 
+/** Yedek dosyasındaki not. number: uluslararası biçimde. */
+data class BackupNote(val number: String, val text: String, val createdAt: Long)
+
+/** number: notun kaydedildiği numara (uluslararası biçimde). name: kayıtlı değilse boş. */
+data class NoteWithPerson(val note: Note, val number: String, val name: String)
+
 data class Reminder(
     val id: Long = 0,
     val kind: String,
@@ -25,7 +31,7 @@ data class Reminder(
         /** Reddedilen aramaya dönüş yapılmadı. */
         const val REJECTED = "rejected"
 
-        /** Kullanıcının arama sonunda kurduğu hatırlatma. */
+        /** Kullanıcının cevapsız kalan arama için kurduğu hatırlatma. */
         const val CALLBACK = "callback"
     }
 }
@@ -78,9 +84,45 @@ class FollowUpsDb private constructor(context: Context) : SQLiteOpenHelper(conte
 
     /** Verilen numaraların notları, yeniden eskiye. */
     fun notes(numberKeys: List<String>): List<Note> = readableDatabase.rawQuery(
-        "SELECT id, body, created_at FROM notes WHERE number_key IN (${marks(numberKeys)}) ORDER BY id DESC",
+        "SELECT id, body, created_at FROM notes WHERE number_key IN (${marks(numberKeys)}) ORDER BY created_at DESC, id DESC",
         numberKeys.toTypedArray(),
     ).use { c -> buildList { while (c.moveToNext()) add(Note(c.getLong(0), c.getString(1), c.getLong(2))) } }
+
+    /** Tüm notlar ve numaraları, yeniden eskiye. */
+    fun allNotes(): List<Pair<Note, String>> = readableDatabase.rawQuery(
+        "SELECT id, body, created_at, number_key FROM notes ORDER BY created_at DESC, id DESC",
+        null,
+    ).use { c ->
+        buildList { while (c.moveToNext()) add(Note(c.getLong(0), c.getString(1), c.getLong(2)) to c.getString(3)) }
+    }
+
+    fun backupNotes(): List<BackupNote> = allNotes().map { (note, number) -> BackupNote(number, note.text, note.createdAt) }
+
+    /** Telefonda olmayan notları ekler, eklenen sayısını döndürür. Hata olursa hiçbiri eklenmez. */
+    fun restoreNotes(notes: List<BackupNote>): Int {
+        val existing = backupNotes().toHashSet()
+        val db = writableDatabase
+        var added = 0
+        db.beginTransaction()
+        try {
+            notes.filter(existing::add).forEach {
+                db.insertOrThrow(
+                    "notes",
+                    null,
+                    ContentValues().apply {
+                        put("number_key", it.number)
+                        put("body", it.text)
+                        put("created_at", it.createdAt)
+                    },
+                )
+                added++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return added
+    }
 
     fun deleteNote(id: Long) {
         writableDatabase.delete("notes", "id = ?", arrayOf(id.toString()))

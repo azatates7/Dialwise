@@ -1,10 +1,13 @@
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { NavigationProp, useNavigation } from '@react-navigation/native';
+import { BackHandler, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { NavigationProp, useFocusEffect, useNavigation, useScrollToTop } from '@react-navigation/native';
+import { FEATURES } from '../../app/features';
 import type { RootStackParamList } from '../../app/navigation';
 import { Avatar } from '../../components/Avatar';
+import { CardItem } from '../../components/CardItem';
 import { Header } from '../../components/Header';
 import { Icon } from '../../components/Icon';
+import { LIST_TUNING } from '../../components/listTuning';
 import { Notice } from '../../components/Notice';
 import { SearchField } from '../../components/SearchField';
 import { SwipeableRow } from '../../components/SwipeableRow';
@@ -16,21 +19,26 @@ import { requestContactsPermission } from '../../native/Permissions';
 import { refreshContacts, useContacts } from '../../store/contacts';
 import { useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
+import { SelectionBar } from './SelectionBar';
+import { ActiveLetter, createActiveLetter, useIsActiveLetter } from './activeLetter';
 import { AlphabetIndex } from './AlphabetIndex';
 import { buildRows, ContactListRow, letterAt, rowForLetter, searchContacts } from './contactList';
-import { FrequentContacts, frequentHeight } from './FrequentContacts';
+import { FavoriteContacts, FrequentContacts, gridHeight } from './PeopleGrid';
 
 // Sabit yükseklikler sayesinde indeks, çizilmemiş satırlara da doğrudan atlayabilir.
-const HEADER_HEIGHT = 36;
-const ROW_HEIGHT = 64;
+const HEADER_HEIGHT = 40;
+const ROW_HEIGHT = 66;
 const NO_NUMBERS: readonly string[] = [];
+const CONTACT_PAGES = FEATURES.contactTools ? (['Groups', 'Duplicates'] as const) : [];
 
 function rowHeight(row: ContactListRow): number {
   switch (row.type) {
     case 'header':
       return HEADER_HEIGHT;
     case 'frequent':
-      return frequentHeight(row.items.length);
+      return gridHeight(row.items.length);
+    case 'favorites':
+      return gridHeight(row.items.length + 1);
     default:
       return ROW_HEIGHT;
   }
@@ -43,11 +51,15 @@ export function ContactsScreen() {
   const { status, contacts, phones } = useContacts();
   const { addContact, call, callAny, messageAny } = usePhoneActions();
   const { swipeActions, frequentContacts } = useSettings();
-  const frequent = useFrequentContacts(frequentContacts);
-  // Liste kaydırılmadan önce null: açılışta harf parlamaz.
-  const [activeLetter, setActiveLetter] = useState<string | null>(null);
+  const frequent = useFrequentContacts(FEATURES.calls && frequentContacts);
+  // Liste kaydırılmadan önce boş: açılışta harf parlamaz.
+  const [activeLetter] = useState(createActiveLetter);
   const [query, setQuery] = useState('');
+  // null: seçim yok. Basılı tutunca başlar.
+  const [selected, setSelected] = useState<ReadonlySet<number> | null>(null);
   const list = useRef<FlatList<ContactListRow>>(null);
+  // Açık sekmeye yeniden dokununca liste başa döner.
+  useScrollToTop(list);
   const searching = query.trim() !== '';
 
   const { rows, letterRows } = useMemo(() => {
@@ -70,14 +82,18 @@ export function ContactsScreen() {
     });
   }, [rows]);
 
+  /** Kişinin numaraları ve "Cep, İş" gibi türleri. */
   const numbers = useMemo(() => {
-    const byContact = new Map<number, string[]>();
-    for (const { contactId, number } of phones) {
+    const byContact = new Map<number, { numbers: string[]; labels: string }>();
+    for (const { contactId, number, label = '' } of phones) {
       const known = byContact.get(contactId);
-      if (known) {
-        known.push(number);
-      } else {
-        byContact.set(contactId, [number]);
+      if (!known) {
+        byContact.set(contactId, { numbers: [number], labels: label });
+        continue;
+      }
+      known.numbers.push(number);
+      if (label && !known.labels.split(', ').includes(label)) {
+        known.labels = [known.labels, label].filter(Boolean).join(', ');
       }
     }
     return byContact;
@@ -94,6 +110,28 @@ export function ContactsScreen() {
     [letterRows, letters, offsets],
   );
   const open = useCallback((id: number) => navigation.navigate('ContactDetail', { id }), [navigation]);
+  const toggle = useCallback((id: number) => {
+    setSelected(previous => {
+      const next = new Set(previous);
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+      return next.size > 0 ? next : null;
+    });
+  }, []);
+  const selecting = selected !== null;
+  useFocusEffect(
+    useCallback(() => {
+      if (!selecting) {
+        return undefined;
+      }
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        setSelected(null);
+        return true;
+      });
+      return () => sub.remove();
+    }, [selecting]),
+  );
   const allow = () => {
     requestContactsPermission()
       .then(refreshContacts)
@@ -109,34 +147,48 @@ export function ContactsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Header title={t('tabs.contacts')} />
-      <SearchField value={query} onChange={setQuery} />
+      {selected ? (
+        <SelectionBar selected={contacts.filter(c => selected.has(c.id))} onClose={() => setSelected(null)} />
+      ) : (
+        <Header
+          title={t('tabs.contacts')}
+          action={{ icon: 'ic_add', label: t('contacts.new'), color: colors.accent, onPress: () => addContact() }}
+          menu={CONTACT_PAGES}
+        />
+      )}
+      <SearchField
+        value={query}
+        onChange={setQuery}
+        placeholder={contacts.length > 1 ? t('contacts.searchIn', { count: contacts.length }) : undefined}
+      />
       <View style={styles.body}>
         <FlatList
+          {...LIST_TUNING}
           ref={list}
           data={rows}
           keyExtractor={row => row.key}
-          renderItem={({ item }) =>
+          renderItem={({ item, index }) =>
             item.type === 'header' ? (
-              <Text
-                maxFontSizeMultiplier={1.3}
-                style={[
-                  styles.sectionTitle,
-                  {
-                    color: item.key === `letter-${activeLetter}` ? colors.accent : colors.textSecondary,
-                    backgroundColor: colors.background,
-                  },
-                ]}
-              >
-                {item.title}
-              </Text>
+              <ListHeader title={item.title} rowKey={item.key} active={activeLetter} />
             ) : item.type === 'frequent' ? (
-              <FrequentContacts items={item.items} onCall={call} onOpen={open} />
+              <View pointerEvents={selecting ? 'none' : 'auto'} style={selecting && styles.inactive}>
+                <FrequentContacts items={item.items} onCall={call} onOpen={open} />
+              </View>
+            ) : item.type === 'favorites' ? (
+              <View pointerEvents={selecting ? 'none' : 'auto'} style={selecting && styles.inactive}>
+                <FavoriteContacts items={item.items} onOpen={open} onAdd={() => navigation.navigate('FavoritePick')} />
+              </View>
             ) : (
               <ContactRow
                 contact={item.contact}
-                numbers={(swipeActions && numbers.get(item.contact.id)) || NO_NUMBERS}
-                onPress={open}
+                first={rows[index - 1]?.type !== 'contact'}
+                last={rows[index + 1]?.type !== 'contact'}
+                indexed={letterRows.size > 0}
+                labels={numbers.get(item.contact.id)?.labels ?? ''}
+                numbers={(swipeActions && !selecting && numbers.get(item.contact.id)?.numbers) || NO_NUMBERS}
+                selected={selected?.has(item.contact.id)}
+                onPress={selecting ? toggle : open}
+                onLongPress={toggle}
                 onCall={callAny}
                 onMessage={messageAny}
               />
@@ -147,7 +199,7 @@ export function ContactsScreen() {
             offset: offsets[i] ?? 0,
             length: rows[i] ? rowHeight(rows[i]) : ROW_HEIGHT,
           })}
-          onScroll={e => setActiveLetter(letterAt(letterRows, offsets, e.nativeEvent.contentOffset.y))}
+          onScroll={e => activeLetter.set(letterAt(letterRows, offsets, e.nativeEvent.contentOffset.y))}
           scrollEventThrottle={32}
           ListEmptyComponent={empty}
           keyboardShouldPersistTaps="handled"
@@ -155,29 +207,48 @@ export function ContactsScreen() {
         />
         {letterRows.size > 0 && <AlphabetIndex letters={letters} onSelect={jump} active={activeLetter} />}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('contacts.new')}
-        onPress={() => addContact()}
-        style={({ pressed }) => [styles.fab, { backgroundColor: colors.accent }, pressed && styles.pressed]}
-      >
-        <Icon name="ic_add" color={colors.onAccent} size={28} />
-      </Pressable>
     </View>
   );
 }
 
+type ListHeaderProps = { title: string; rowKey: string; active: ActiveLetter };
+
+const ListHeader = memo(function ListHeaderView({ title, rowKey, active }: ListHeaderProps) {
+  const { colors } = useTheme();
+  const isActive = useIsActiveLetter(active, rowKey.replace(/^letter-/, ''));
+  return (
+    <Text
+      maxFontSizeMultiplier={1.3}
+      style={[
+        styles.sectionTitle,
+        { color: isActive ? colors.accent : colors.textSecondary, backgroundColor: colors.background },
+      ]}
+    >
+      {title}
+    </Text>
+  );
+});
+
 type ContactRowProps = {
   contact: Contact;
+  first: boolean;
+  last: boolean;
+  /** Sağda harf dizini var: kart ona yer bırakır. */
+  indexed: boolean;
+  labels: string;
   /** Boşsa satır kaydırılamaz. */
   numbers: readonly string[];
+  /** Seçim yapılmıyorsa undefined. */
+  selected?: boolean;
   onPress: (id: number) => void;
+  onLongPress: (id: number) => void;
   onCall: (numbers: readonly string[]) => void;
   onMessage: (numbers: readonly string[]) => void;
 };
 
-/** Dokununca detay, sağa kaydırınca arama, sola kaydırınca mesaj. */
-const ContactRow = memo(function ContactRowView({ contact, numbers, onPress, onCall, onMessage }: ContactRowProps) {
+/** Dokununca detay, sağa kaydırınca arama, sola kaydırınca mesaj, basılı tutunca seçim. */
+const ContactRow = memo(function ContactRowView(props: ContactRowProps) {
+  const { contact, first, last, indexed, labels, numbers, selected, onPress, onLongPress, onCall, onMessage } = props;
   const { colors } = useTheme();
   const { t } = useI18n();
   const row = (
@@ -194,48 +265,61 @@ const ContactRow = memo(function ContactRowView({ contact, numbers, onPress, onC
           : undefined
       }
       onAccessibilityAction={e => (e.nativeEvent.actionName === 'call' ? onCall : onMessage)(numbers)}
+      accessibilityState={{ selected }}
       onPress={() => onPress(contact.id)}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface }]}
+      onLongPress={() => onLongPress(contact.id)}
+      style={({ pressed }) => [
+        styles.row,
+        { backgroundColor: selected ? colors.accentSoft : pressed ? colors.surfaceVariant : colors.surface },
+      ]}
     >
-      <Avatar name={contact.name} photo={contact.photo} size={40} />
-      <Text maxFontSizeMultiplier={1.5} style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-        {contact.name}
-      </Text>
+      {selected ? (
+        <View style={[styles.check, { backgroundColor: colors.accent }]}>
+          <Icon name="ic_check" color={colors.onAccent} size={24} />
+        </View>
+      ) : (
+        <Avatar name={contact.name} photo={contact.photo} size={44} />
+      )}
+      <View style={styles.texts}>
+        <Text maxFontSizeMultiplier={1.3} style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
+          {contact.name}
+        </Text>
+        {labels !== '' && (
+          <Text maxFontSizeMultiplier={1.3} style={{ color: colors.textSecondary }} numberOfLines={1}>
+            {labels}
+          </Text>
+        )}
+      </View>
     </Pressable>
   );
-  return numbers.length > 0 ? (
-    <SwipeableRow onSwipeRight={() => onCall(numbers)} onSwipeLeft={() => onMessage(numbers)}>
-      {row}
-    </SwipeableRow>
-  ) : (
-    row
+  return (
+    <CardItem first={first} last={last} style={indexed && styles.indexed}>
+      {numbers.length > 0 ? (
+        <SwipeableRow onSwipeRight={() => onCall(numbers)} onSwipeLeft={() => onMessage(numbers)}>
+          {row}
+        </SwipeableRow>
+      ) : (
+        row
+      )}
+    </CardItem>
   );
 });
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { flex: 1, marginTop: 8 },
-  // Son satırlar + butonunun altında kalmasın.
-  list: { flexGrow: 1, paddingBottom: 96 },
+  list: { flexGrow: 1, paddingBottom: 24 },
   sectionTitle: {
     height: HEADER_HEIGHT,
     lineHeight: HEADER_HEIGHT,
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     fontSize: 14,
     fontWeight: '600',
   },
-  row: { height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 20, paddingRight: 36 },
-  name: { flex: 1, fontSize: 17 },
-  fab: {
-    position: 'absolute',
-    right: 36,
-    bottom: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    elevation: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: { opacity: 0.8 },
+  row: { height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },
+  indexed: { marginRight: 32 },
+  inactive: { opacity: 0.4 },
+  check: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  texts: { flex: 1, gap: 2 },
+  name: { fontSize: 17 },
 });

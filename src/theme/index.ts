@@ -1,13 +1,16 @@
 import { useColorScheme } from 'react-native';
 import { DarkTheme, DefaultTheme, Theme } from '@react-navigation/native';
-import { darkColors, lightColors, ThemeColors } from './colors';
+import { useSettings } from '../store/settings';
+import { darkColors, darkTones, lightColors, lightTones, ThemeColors, Tone } from './colors';
 
-export type { ThemeColors } from './colors';
+export type { ThemeColors, Tone } from './colors';
 
-/** Sistem temasını takip eder; sistem teması değişince bileşen yeniden çizilir. */
-export function useTheme(): { dark: boolean; colors: ThemeColors } {
-  const dark = useColorScheme() === 'dark';
-  return { dark, colors: dark ? darkColors : lightColors };
+/** Ayarlar'da seçilen tema; seçilmediyse telefonunki. Biri değişince bileşen yeniden çizilir. */
+export function useTheme(): { dark: boolean; colors: ThemeColors; tones: readonly Tone[] } {
+  const system = useColorScheme();
+  const { theme } = useSettings();
+  const dark = (theme === 'system' ? system : theme) === 'dark';
+  return dark ? { dark, colors: darkColors, tones: darkTones } : { dark, colors: lightColors, tones: lightTones };
 }
 
 /** React Navigation'a aynı paleti verir. */
@@ -19,7 +22,7 @@ export function navigationTheme(dark: boolean, colors: ThemeColors): Theme {
       ...base.colors,
       primary: colors.accent,
       background: colors.background,
-      card: colors.tabBar,
+      card: colors.background,
       text: colors.textPrimary,
       border: colors.divider,
     },

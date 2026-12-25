@@ -15,6 +15,8 @@ export type Contact = {
 export type ContactPhone = {
   contactId: number;
   number: string;
+  /** Sistemin dilinde: "Cep", "İş"… */
+  label?: string;
 };
 
 export type LabeledNumber = {
@@ -38,10 +40,10 @@ export interface Spec extends TurboModule {
   getById(id: number): Promise<ContactDetail | null>;
   /** Numaranın kayıtlı olduğu kişi. Kayıtlı değilse 0. */
   findByNumber(number: string): Promise<number>;
-  /** Sistemin kişi ekleme ekranını açar. */
-  openInsert(number: string | null): Promise<void>;
-  /** Sistemin kişi düzenleme ekranını açar. */
-  openEdit(id: number): Promise<void>;
+  /** Kalıcı kişi anahtarının güncel id'si; kişi silinmişse 0. */
+  idOfKey(key: string): Promise<number>;
+  /** Favori yıldızını rehberde değiştirir. WRITE_CONTACTS izni gerekir. */
+  setStarred(id: number, starred: boolean): Promise<void>;
 
   readonly onContactsChanged: CodegenTypes.EventEmitter<void>;
 }

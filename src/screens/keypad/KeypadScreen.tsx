@@ -1,18 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NavigationProp, useNavigation } from '@react-navigation/native';
+import { FEATURES } from '../../app/features';
 import type { RootStackParamList } from '../../app/navigation';
+import { CardItem } from '../../components/CardItem';
 import { Header } from '../../components/Header';
 import { Icon } from '../../components/Icon';
 import { IconButton } from '../../components/IconButton';
+import { PersonRow } from '../../components/PersonRow';
+import { SectionTitle } from '../../components/SectionTitle';
+import { useCallEntries } from '../../hooks/UseCallEntries';
 import { usePhoneActions } from '../../hooks/UsePhoneActions';
-import { useI18n } from '../../i18n';
+import { usePhotos } from '../../hooks/UsePhotos';
+import { useI18n, useWhen } from '../../i18n';
 import { CallControl, formatPhone } from '../../native/CallControl';
+import { Links } from '../../native/Links';
 import { useContacts } from '../../store/contacts';
 import { useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
+import { latestPeople, tail } from '../recents/callLogView';
 import { buildT9Index, digitsOf, isSavedNumber, KEYS, numberFromTelUrl, sanitizeNumber, searchT9 } from './t9';
 
+/** Son arananlar'da gösterilen kişi ve onlar için bakılan arama sayısı. */
+const RECENT_PEOPLE = 2;
+const RECENT_CALLS = 30;
 const ROWS = [0, 3, 6, 9].map(i => KEYS.slice(i, i + 3));
 
 export function KeypadScreen() {
@@ -20,17 +31,28 @@ export function KeypadScreen() {
   const { t } = useI18n();
   const { keypadTones, speedDial } = useSettings();
   const { status, contacts, phones } = useContacts();
-  const { call, addContact } = usePhoneActions();
+  const { call, callVoicemail, addContact } = usePhoneActions();
   const [number, setNumber] = useDialedNumber();
 
   const index = useMemo(() => buildT9Index(contacts, phones), [contacts, phones]);
   const matches = useMemo(() => searchT9(index, number), [index, number]);
+  const outgoing = useCallEntries(true, RECENT_CALLS, 'outgoing');
+  const recent = useMemo(() => latestPeople(outgoing, RECENT_PEOPLE), [outgoing]);
+  const when = useWhen();
+  const photos = usePhotos();
   const canAdd = status === 'ready' && digitsOf(number).length > 2 && !isSavedNumber(index, number);
 
   const add = (key: string) => setNumber(prev => prev + key);
   const longPress = (digit: string) => {
     if (digit === '0') {
       return () => add('+');
+    }
+    // Dahili numara: virgül kısa bekler, noktalı virgül göndermeden önce sorar.
+    if (digit === '*' || digit === '#') {
+      return number === '' ? undefined : () => add(digit === '*' ? ',' : ';');
+    }
+    if (digit === '1') {
+      return FEATURES.calls && number === '' ? callVoicemail : undefined;
     }
     // Numara yazarken tuşa uzun basmak yanlışlıkla aramasın; atanmamış tuşta da ek işlem yok.
     const entry = number === '' ? speedDial[digit] : undefined;
@@ -41,25 +63,43 @@ export function KeypadScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header title={t('tabs.keypad')} />
 
-      <FlatList
-        style={styles.suggestions}
-        data={matches}
-        keyExtractor={m => `${m.contactId}-${m.number}`}
-        keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${item.name}, ${item.number}`}
-            onPress={() => setNumber(sanitizeNumber(item.number))}
-            style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.surfaceVariant }]}
-          >
-            <Text style={[styles.suggestionName, { color: colors.textPrimary }]} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <Text style={{ color: colors.textSecondary }}>{formatPhone(item.number)}</Text>
-          </Pressable>
-        )}
-      />
+      {number === '' && recent.length > 0 ? (
+        <ScrollView style={styles.suggestions}>
+          <SectionTitle title={t('keypad.recent')} />
+          {recent.map((entry, i) => (
+            <CardItem key={entry.id} first={i === 0} last={i === recent.length - 1}>
+              <PersonRow
+                name={entry.name}
+                photo={photos.get(tail(entry.number))}
+                title={entry.name || formatPhone(entry.number)}
+                detail={when(entry.date)}
+                onPress={() => setNumber(sanitizeNumber(entry.number))}
+                onCall={() => call(entry.number)}
+              />
+            </CardItem>
+          ))}
+        </ScrollView>
+      ) : (
+        <FlatList
+          style={styles.suggestions}
+          contentContainerStyle={styles.matches}
+          data={matches}
+          keyExtractor={m => `${m.contactId}-${m.number}`}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item, index: i }) => (
+            <CardItem first={i === 0} last={i === matches.length - 1}>
+              <PersonRow
+                name={item.name}
+                photo={photos.get(tail(item.number))}
+                title={item.name}
+                detail={formatPhone(item.number)}
+                onPress={() => setNumber(sanitizeNumber(item.number))}
+                onCall={() => call(item.number)}
+              />
+            </CardItem>
+          )}
+        />
+      )}
 
       {canAdd && (
         <Pressable
@@ -89,17 +129,27 @@ export function KeypadScreen() {
                 key={digit}
                 accessibilityRole="button"
                 accessibilityLabel={digit}
+                accessibilityHint={
+                  FEATURES.calls && digit === '1' && number === '' ? t('keypad.voicemailHint') : undefined
+                }
                 onPressIn={() => keypadTones && CallControl.playKeyTone(digit)}
                 onPress={() => add(digit)}
                 onLongPress={longPress(digit)}
-                style={({ pressed }) => [styles.key, pressed && { backgroundColor: colors.surfaceVariant }]}
+                style={({ pressed }) => [
+                  styles.key,
+                  { backgroundColor: pressed ? colors.surfaceVariant : colors.surface },
+                ]}
               >
                 <Text allowFontScaling={false} style={[styles.digit, { color: colors.textPrimary }]}>
                   {digit}
                 </Text>
-                <Text allowFontScaling={false} style={[styles.letters, { color: colors.textSecondary }]}>
-                  {letters}
-                </Text>
+                {FEATURES.calls && digit === '1' ? (
+                  <Icon name="ic_voicemail" color={colors.textSecondary} size={14} />
+                ) : (
+                  <Text allowFontScaling={false} style={[styles.letters, { color: colors.textSecondary }]}>
+                    {letters}
+                  </Text>
+                )}
               </Pressable>
             ))}
           </View>
@@ -151,10 +201,10 @@ function useDialedNumber() {
         navigation.navigate('Tabs', { screen: 'Keypad' }, { pop: true });
       }
     };
-    Linking.getInitialURL()
+    Links.getInitial()
       .then(open)
       .catch(() => undefined);
-    const sub = Linking.addEventListener('url', event => open(event.url));
+    const sub = Links.onUrl(open);
     return () => sub.remove();
   }, [navigation, setNumber]);
 
@@ -164,22 +214,20 @@ function useDialedNumber() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   suggestions: { flex: 1 },
-  suggestion: { paddingHorizontal: 20, paddingVertical: 10, gap: 2 },
-  suggestionName: { fontSize: 17 },
+  matches: { paddingTop: 8 },
   addContact: { alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 6 },
   addContactText: { fontSize: 15, fontWeight: '600' },
   number: { height: 56, fontSize: 32, textAlign: 'center', paddingHorizontal: 20, paddingVertical: 0 },
-  keys: { paddingHorizontal: 20, paddingBottom: 10, gap: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
-  key: { width: 88, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },
-  digit: { fontSize: 30, lineHeight: 36 },
+  keys: { paddingBottom: 12, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 },
+  key: { width: 84, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  digit: { fontSize: 27, lineHeight: 32 },
   letters: { fontSize: 11, lineHeight: 14, letterSpacing: 1.5 },
-  side: { width: 88, alignItems: 'center' },
+  side: { width: 60, alignItems: 'center' },
   call: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    marginHorizontal: 10,
+    width: 150,
+    height: 58,
+    borderRadius: 29,
     alignItems: 'center',
     justifyContent: 'center',
   },

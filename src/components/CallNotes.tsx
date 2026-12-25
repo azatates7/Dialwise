@@ -1,17 +1,23 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, ToastAndroid, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { dayHeader, formatTime, useI18n } from '../i18n';
+import { useNoteDeletion } from '../hooks/UseNoteDeletion';
+import { useI18n, useWhen } from '../i18n';
 import { CallbackReminder, CallNote, FollowUps } from '../native/FollowUps';
+import { Toast } from '../native/Toast';
 import { useTheme } from '../theme';
+import { Icon } from './Icon';
 import { IconButton } from './IconButton';
+import { SectionTitle } from './SectionTitle';
 
-/** Bu numaralarla yapılan aramaların notları ve bekleyen hatırlatmaları. İkisi de yoksa görünmez. */
-export function CallNotes({ numbers }: { numbers: string[] }) {
+/** Bu numaralarla yapılan aramaların notları ve bekleyen hatırlatmaları. startAdding: not yazma alanı açık gelir. */
+export function CallNotes({ numbers, startAdding = false }: { numbers: string[]; startAdding?: boolean }) {
   const { colors } = useTheme();
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
+  const when = useWhen();
   const [notes, setNotes] = useState<CallNote[]>([]);
   const [reminders, setReminders] = useState<CallbackReminder[]>([]);
+  const deleteNote = useNoteDeletion();
 
   useFocusEffect(
     useCallback(() => {
@@ -35,26 +41,15 @@ export function CallNotes({ numbers }: { numbers: string[] }) {
     }, [numbers]),
   );
 
-  if (notes.length === 0 && reminders.length === 0) {
+  if (numbers.length === 0) {
     return null;
   }
-  const when = (ms: number) => {
-    const date = new Date(ms);
-    const labels = { today: t('common.today'), yesterday: t('common.yesterday') };
-    return `${dayHeader(date, new Date(), lang, labels)}, ${formatTime(date, lang)}`;
-  };
   const run = (action: Promise<void>) => {
-    action.catch(() => ToastAndroid.show(t('followUp.failed'), ToastAndroid.SHORT));
+    action.catch(() => Toast.show(t('followUp.failed'), Toast.SHORT));
   };
-  const confirmDelete = (id: number) =>
-    Alert.alert(t('followUp.deleteConfirm'), t('records.deleteDetail'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('records.delete'), style: 'destructive', onPress: () => run(FollowUps.deleteNote(id)) },
-    ]);
-
   return (
     <>
-      <Text style={[styles.section, { color: colors.textSecondary }]}>{t('followUp.notes')}</Text>
+      <SectionTitle title={t('followUp.notes')} />
       <View style={[styles.card, { backgroundColor: colors.surface }]}>
         {reminders.map(({ id, date }) => (
           <View key={`r${id}`} style={styles.row}>
@@ -82,17 +77,88 @@ export function CallNotes({ numbers }: { numbers: string[] }) {
               icon="ic_delete"
               label={`${t('followUp.deleteNote')}, ${text}`}
               color={colors.textSecondary}
-              onPress={() => confirmDelete(id)}
+              onPress={() => deleteNote(id)}
             />
           </View>
         ))}
+        <NewNote number={numbers[0]} open={startAdding} />
       </View>
     </>
   );
 }
 
+/** "Not ekle": dokununca yazma alanı açılır. */
+function NewNote({ number, open }: { number: string; open: boolean }) {
+  const { colors } = useTheme();
+  const { t } = useI18n();
+  // null: alan kapalı.
+  const [text, setText] = useState<string | null>(open ? '' : null);
+  const [saving, setSaving] = useState(false);
+
+  if (text === null) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('notes.add')}
+        onPress={() => setText('')}
+        style={({ pressed }) => [styles.row, styles.add, pressed && styles.dimmed]}
+      >
+        <Icon name="ic_add" color={colors.accent} size={22} />
+        <Text style={[styles.title, { color: colors.accent }]}>{t('notes.add')}</Text>
+      </Pressable>
+    );
+  }
+  const save = async () => {
+    setSaving(true);
+    try {
+      await FollowUps.save(number, text.trim(), null);
+      setText(null);
+    } catch {
+      // Yazılan kaybolmasın: alan açık kalır.
+      Toast.show(t('followUp.failed'), Toast.SHORT);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const disabled = saving || text.trim() === '';
+  return (
+    <View style={styles.editor}>
+      <TextInput
+        accessibilityLabel={t('notes.add')}
+        value={text}
+        onChangeText={setText}
+        placeholder={t('notes.placeholder')}
+        placeholderTextColor={colors.textSecondary}
+        autoFocus
+        multiline
+        maxLength={1000}
+        style={[styles.input, { color: colors.textPrimary, backgroundColor: colors.surfaceVariant }]}
+      />
+      <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+          onPress={() => setText(null)}
+          style={styles.action}
+        >
+          <Text style={[styles.actionText, { color: colors.textSecondary }]}>{t('common.cancel')}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('common.save')}
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={save}
+          style={[styles.action, disabled && styles.dimmed]}
+        >
+          <Text style={[styles.actionText, { color: colors.accent }]}>{t('common.save')}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  section: { fontSize: 14, fontWeight: '600', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
   card: { borderRadius: 24, marginHorizontal: 12, paddingVertical: 4 },
   row: {
     flexDirection: 'row',
@@ -104,4 +170,11 @@ const styles = StyleSheet.create({
   },
   texts: { flex: 1, gap: 2 },
   title: { fontSize: 16 },
+  add: { gap: 12 },
+  editor: { paddingHorizontal: 12, paddingTop: 8 },
+  input: { minHeight: 80, maxHeight: 180, borderRadius: 18, padding: 14, fontSize: 16, textAlignVertical: 'top' },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end' },
+  action: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
+  actionText: { fontSize: 16, fontWeight: '600' },
+  dimmed: { opacity: 0.5 },
 });

@@ -18,7 +18,7 @@ cd android && ./gradlew :app:bundleRelease
 
 Çıktı: `android/app/build/outputs/bundle/release/app-release.aab`
 
-Şu anki sürüm 2.0 (`versionCode` 2). Her yeni yüklemede `android/app/build.gradle` içindeki `versionCode` artırılmalı. Anahtar yokken üretilen paket debug anahtarıyla imzalanır ve Play onu reddeder.
+Şu anki sürüm 4.0 (`versionCode` 4). Her yeni yüklemede `android/app/build.gradle` içindeki `versionCode` artırılmalı. Anahtar yokken üretilen paket debug anahtarıyla imzalanır ve Play onu reddeder.
 
 Telefondaki deneme sürümü farklı anahtarla imzalı. Play sürümünü kurmadan önce kaldırılmalı; içindeki kayıtlar silinir.
 
@@ -58,6 +58,8 @@ Telefondaki deneme sürümü farklı anahtarla imzalı. Play sürümünü kurmad
 > • Gelen, giden ve cevapsız aramalar gün gün
 > • Kaydırarak arama veya mesaj gönderme
 > • İstenmeyen numaraları engelleme
+> • Kişi ekleme, düzenleme, silme, birleştirme ve gruplar
+> • QR koduyla paylaşma, .vcf ve SIM karttan içe aktarma
 > • Türkçe alfabeye göre sıralama ve hızlı harf indeksi
 >
 > Arama kaydı (isteğe bağlı)
@@ -67,7 +69,7 @@ Telefondaki deneme sürümü farklı anahtarla imzalı. Play sürümünü kurmad
 >
 > Gizlilik
 > • İnternet izni, reklam, hesap ve analiz yoktur
-> • Bilgilerin telefonundan çıkmaz
+> • Uygulama hiçbir bilgini göndermez; Google gibi bir hesaba kaydettiğin kişileri o hesap eşitler
 
 ### English
 
@@ -91,6 +93,8 @@ Telefondaki deneme sürümü farklı anahtarla imzalı. Play sürümünü kurmad
 > • Incoming, outgoing and missed calls, day by day
 > • Swipe to call or message
 > • Block unwanted numbers
+> • Add, edit, delete, merge and group contacts
+> • Share by QR code, import from .vcf or SIM card
 > • Alphabetical contacts with a quick letter index
 >
 > Call recording (optional)
@@ -100,17 +104,18 @@ Telefondaki deneme sürümü farklı anahtarla imzalı. Play sürümünü kurmad
 >
 > Privacy
 > • No internet permission, ads, accounts or analytics
-> • Your information stays on your phone
+> • The app never sends your information; contacts you save to an account such as Google are synced by that account
 
 ## 5. Beyanlar (Uygulama içeriği)
 
 | Beyan | Cevap |
 |---|---|
 | Arama geçmişi izinleri (`READ_CALL_LOG`, `WRITE_CALL_LOG`) | "Default Phone handler". Uygulama geçmişi yalnızca varsayılan telefon uygulamasıyken ister ve okur; kullanıcı seçip onaylarsa arama siler. |
+| Kişi izinleri (`READ_CONTACTS`, `WRITE_CONTACTS`) | Okuma: arayanın adı, kişi listesi ve arama. Yazma: kullanıcının kişi eklemesi, düzenlemesi, silmesi (tek seferde en çok 3), birleştirmesi, grupları, favorileri, zil sesi ve onayladığı içe aktarma. Uygulama kendiliğinden değişiklik yapmaz. |
 | Ön plan servisi: `phoneCall` | Kullanıcının başlattığı veya cevapladığı görüşme sürerken çalışır. |
 | Ön plan servisi: `microphone` | Kullanıcı Ayarlar'da otomatik kaydı açtıysa görüşmeyi kaydeder. |
 | Tam ekran bildirimi | Gelen arama ekranı; uygulamanın temel işlevi arama almak. |
-| Veri güvenliği | Veri toplanmıyor ve paylaşılmıyor: her şey cihazda kalıyor, internet izni yok. |
+| Veri güvenliği | Veri toplanmıyor ve paylaşılmıyor: internet izni yok, geliştiriciye hiçbir şey gelmiyor. Yedek ve dışa aktarma yalnızca kullanıcının başlattığı ve yerini seçtiği dosya kaydıdır. |
 | Reklam | Yok |
 | Hedef kitle | 18 yaş ve üzeri |
 

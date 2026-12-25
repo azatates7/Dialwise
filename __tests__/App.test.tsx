@@ -1,12 +1,15 @@
 import React from 'react';
-import { Linking, PermissionsAndroid, StyleSheet, Text, TextInput } from 'react-native';
+import { Linking, PermissionsAndroid, ScrollView, StyleSheet, Text, TextInput, ToastAndroid } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import App from '../App';
 import NativeAppSettings from '../src/specs/NativeAppSettings';
+import type { CallLogEntry } from '../src/native/CallLog';
 import NativeCallControl from '../src/specs/NativeCallControl';
+import NativeCallLog from '../src/specs/NativeCallLog';
 import NativeContacts from '../src/specs/NativeContacts';
 import NativeDialerRole from '../src/specs/NativeDialerRole';
 import { getSettings, updateSettings } from '../src/store/settings';
+import { darkColors, lightColors } from '../src/theme/colors';
 
 const control = jest.mocked(NativeCallControl);
 const contacts = jest.mocked(NativeContacts);
@@ -19,10 +22,10 @@ const render = async () => {
     tree = ReactTestRenderer.create(<App />);
   });
 };
-const press = (label: string, event = 'onPress') =>
+const press = (label: string, event = 'onPress', value?: string) =>
   act(async () => {
     const found = tree.root.findAll(n => n.props.accessibilityLabel === label && typeof n.props[event] === 'function');
-    found[0].props[event]();
+    found[0].props[event](value);
   });
 const texts = () => tree.root.findAllByType(Text).map(n => n.props.children);
 const typed = () => tree.root.findByType(TextInput).props.value;
@@ -65,6 +68,11 @@ it('görüşme sürerken "Görüşmeye dön" görünür; tel: bağlantısı aç�
       canMerge: false,
       conference: false,
       parentId: '',
+      simSlot: 0,
+      simLabel: '',
+      canSplit: false,
+      canDrop: false,
+      postDial: '',
     },
   ]);
   const listen = jest.spyOn(Linking, 'addEventListener');
@@ -73,12 +81,12 @@ it('görüşme sürerken "Görüşmeye dön" görünür; tel: bağlantısı aç�
   expect(control.showInCall).toHaveBeenCalledTimes(1);
   await press('More options');
   await press('Settings');
-  expect(texts()).toContain('Speed dial');
+  expect(texts()).toContain('Contacts and speed dial');
   const open = listen.mock.calls.find(([type]) => type === 'url')?.[1];
   await act(async () => {
     open?.({ url: 'tel:' });
   });
-  expect(texts()).not.toContain('Speed dial');
+  expect(texts()).not.toContain('Contacts and speed dial');
   expect(tree.root.findAllByType(TextInput)).toHaveLength(1);
   control.getActiveCalls.mockReturnValue([]);
 });
@@ -88,7 +96,41 @@ it('görüşme yokken "Görüşmeye dön" görünmez', async () => {
   expect(texts()).not.toContain('Return to call');
 });
 
+it("cevapsız arama bildirimi Son aramalar'ı açar", async () => {
+  const listen = jest.spyOn(Linking, 'addEventListener');
+  await render();
+  const handlers = listen.mock.calls.filter(([type]) => type === 'url').map(([, handler]) => handler);
+  await press('More options');
+  await press('Settings');
+  await act(async () => handlers.forEach(open => open({ url: 'dialwise://recents' } as never)));
+  expect(texts()).toContain('No calls yet');
+});
+
 describe('Tuş takımı', () => {
+  it('1 basılı tutulunca sesli mesaj aranır; numara yoksa uyarı çıkar, numara yazarken aramaz', async () => {
+    const toast = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => undefined);
+    await render();
+    await press('1', 'onLongPress');
+    expect(control.callVoicemail).toHaveBeenCalledWith(null);
+    expect(toast).not.toHaveBeenCalled();
+    control.callVoicemail.mockResolvedValueOnce(false);
+    await press('1', 'onLongPress');
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('voicemail'), ToastAndroid.LONG);
+    await dial('5');
+    expect(
+      tree.root.findAll(n => n.props.accessibilityLabel === '1' && typeof n.props.onLongPress === 'function'),
+    ).toHaveLength(0);
+  });
+
+  it('dahili numara: * bekleme, # onay işareti ekler', async () => {
+    await render();
+    await dial('5');
+    await press('*', 'onLongPress');
+    await press('#', 'onLongPress');
+    await dial('2');
+    expect(typed()).toBe('5,;2');
+  });
+
   it('numara yazılır, silinir ve aranır', async () => {
     await render();
     await dial('5551');
@@ -133,6 +175,113 @@ describe('Tuş takımı', () => {
     await render();
     expect(typed()).toBe('+90555');
     expect(control.placeCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('Son arananlar ve alt menü', () => {
+  const made = (id: number, number: string, name = ''): CallLogEntry => ({
+    id,
+    number,
+    name,
+    type: 'outgoing',
+    date: Date.now(),
+    duration: 0,
+    simSlot: 0,
+    recordingId: 0,
+  });
+  beforeEach(() => jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true));
+  afterEach(() => {
+    jest.mocked(NativeCallLog).query.mockResolvedValue([]);
+    jest.mocked(NativeCallLog).countNewMissed.mockResolvedValue(0);
+  });
+
+  it('en son aranan iki farklı kişi görünür, tek dokunuşla aranır; yazınca kaybolur', async () => {
+    jest
+      .mocked(NativeCallLog)
+      .query.mockResolvedValue([
+        made(4, '+905550000001', 'Ali'),
+        made(3, '05550000001', 'Ali'),
+        made(2, '+905550000002'),
+        made(1, '+905550000003', 'Cem'),
+      ]);
+    await render();
+    expect(texts()).toEqual(expect.arrayContaining(['Recently called', 'Ali', '+905550000002']));
+    expect(texts()).not.toContain('Cem');
+    await press('Call, Ali');
+    expect(control.placeCall).toHaveBeenCalledWith('+905550000001', null);
+    await dial('5');
+    expect(texts()).not.toContain('Recently called');
+  });
+
+  it('görülmemiş cevapsız arama sayısı Son aramalar ikonunda yazar', async () => {
+    await render();
+    expect(texts()).not.toContain(3);
+    await act(async () => tree.unmount());
+    jest.mocked(NativeCallLog).countNewMissed.mockResolvedValue(3);
+    await render();
+    expect(texts()).toContain(3);
+  });
+});
+
+it('Ayarlarda ara, ayarın bulunduğu bölümü açar', async () => {
+  await render();
+  await press('More options');
+  await press('Settings');
+  await press('Search', 'onChangeText', 'bluetooth');
+  expect(texts()).not.toContain('Language');
+  await press("Don't use Bluetooth for calls");
+  expect(texts()).toContain('Flip to silence the ringer');
+});
+
+describe('Favoriler', () => {
+  const ayse = { id: 1, name: 'Ayşe Yılmaz', starred: true, photo: '' };
+  const can = { id: 2, name: 'Can Koç', starred: false, photo: '' };
+  const pressRow = async (name: string) => {
+    const rows = tree.root.findAll(n => n.props.accessibilityLabel === name && typeof n.props.onPress === 'function');
+    await act(async () => rows[rows.length - 1].props.onPress());
+  };
+  let toast: jest.SpyInstance;
+  beforeEach(() => {
+    toast = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => undefined);
+    contacts.list.mockResolvedValue([ayse, can]);
+  });
+  afterEach(() => {
+    contacts.list.mockResolvedValue([]);
+    contacts.getById.mockResolvedValue(null);
+  });
+
+  it('Ekle ile seçilen kişi uygulama içinde favori olur ve listede görünür', async () => {
+    await render();
+    await goTo('Contacts');
+    await press('Add to favorites');
+    contacts.list.mockResolvedValue([ayse, { ...can, starred: true }]);
+    await pressRow('Can Koç');
+    expect(contacts.setStarred.mock.calls).toEqual([[2, true]]);
+    expect(texts()).toEqual(expect.arrayContaining(['Ayşe', 'Can']));
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('kişi detayındaki yıldız favoriden çıkarır', async () => {
+    contacts.getById.mockResolvedValue({ ...ayse, numbers: [] });
+    await render();
+    await goTo('Contacts');
+    await pressRow('Ayşe Yılmaz');
+    contacts.getById.mockResolvedValue({ ...ayse, starred: false, numbers: [] });
+    await press('Remove from favorites');
+    expect(contacts.setStarred.mock.calls).toEqual([[1, false]]);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Remove from favorites' })).toHaveLength(0);
+  });
+
+  it('yazma izni verilmezse rehbere dokunulmaz, nedeni söylenir', async () => {
+    const { WRITE_CONTACTS } = PermissionsAndroid.PERMISSIONS;
+    jest.spyOn(PermissionsAndroid, 'check').mockImplementation(async p => p !== WRITE_CONTACTS);
+    await render();
+    await goTo('Contacts');
+    await press('Add to favorites');
+    await pressRow('Can Koç');
+    expect(PermissionsAndroid.requestMultiple).toHaveBeenLastCalledWith([WRITE_CONTACTS]);
+    expect(contacts.setStarred).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith('Allow contacts access to change favorites', ToastAndroid.LONG);
   });
 });
 
@@ -185,19 +334,43 @@ it('tek SIM varsa sorulmadan o SIM ile aranır', async () => {
   expect(control.placeCall).toHaveBeenCalledWith('555', 'sim-1');
   await press('More options');
   await press('Settings');
+  expect(texts()).toContain('4.0');
+  await press('Calls and ringing');
   expect(texts()).not.toContain('SIM for calls');
-  expect(texts()).toContain('2.0');
 });
 
 it('Ayarlar menüden açılır ve seçim kaydedilir', async () => {
   await render();
   await press('More options');
   await press('Settings');
+  await press('Calls and ringing');
   await press('Keypad tones');
   expect(NativeAppSettings.setString).toHaveBeenLastCalledWith(
     'settings',
     expect.stringContaining('"keypadTones":false'),
   );
+});
+
+describe('Tema ayarı', () => {
+  afterEach(() => {
+    act(() => updateSettings({ theme: 'system' }));
+  });
+
+  const background = () => StyleSheet.flatten(tree.root.findAllByType(ScrollView).at(-1)?.props.style).backgroundColor;
+
+  it('varsayılan telefonun temasıdır; seçim hemen uygulanır ve geri alınır', async () => {
+    expect(getSettings().theme).toBe('system');
+    await render();
+    await press('More options');
+    await press('Settings');
+    await press('Theme');
+    expect(background()).toBe(lightColors.background);
+    await press('Dark');
+    expect(background()).toBe(darkColors.background);
+    expect(NativeAppSettings.setString).toHaveBeenLastCalledWith('settings', expect.stringContaining('"theme":"dark"'));
+    await press('Use phone theme');
+    expect(background()).toBe(lightColors.background);
+  });
 });
 
 describe('Dil ayarı', () => {
@@ -210,14 +383,15 @@ describe('Dil ayarı', () => {
     await render();
     await press('More options');
     await press('Settings');
+    await press('Language');
     await press('Türkçe');
-    expect(texts()).toContain('Tuş takımı sesleri');
+    expect(texts()).toContain('Telefonun dili');
     expect(NativeAppSettings.setString).toHaveBeenLastCalledWith(
       'settings',
       expect.stringContaining('"language":"tr"'),
     );
     await press('Telefonun dili');
-    expect(texts()).toContain('Keypad tones');
+    expect(texts()).toContain('Same as phone');
   });
 });
 
@@ -293,6 +467,19 @@ describe('Kaydırma', () => {
     expect(byLabel('Search')).toBeUndefined();
     await swipe(byLabel('5'), -80);
     expect(byLabel('Search')).toBeDefined();
+  });
+
+  it('yalnızca açık sekme dokunulabilir ve okunur; ilk sekmede geri kaydırma bir şey değiştirmez', async () => {
+    await render();
+    const pages = () =>
+      tree.root
+        .findAll(n => typeof n.type === 'string' && n.props.importantForAccessibility !== undefined)
+        .filter(n => StyleSheet.flatten(n.props.style)?.transform && n.props.pointerEvents !== undefined)
+        .map(n => n.props.pointerEvents);
+    await swipe(byLabel('5'), 80);
+    expect(pages()[0]).toBe('auto');
+    await swipe(byLabel('5'), -80);
+    expect(pages().slice(0, 2)).toEqual(['none', 'auto']);
   });
 
   it('kişide sağa kaydırınca aranır, sola kaydırınca mesaj açılır; varsayılan olarak açıktır', async () => {

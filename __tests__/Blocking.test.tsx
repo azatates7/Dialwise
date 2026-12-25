@@ -3,6 +3,7 @@ import { Alert, AlertButton, Linking, PermissionsAndroid, Text, TextInput } from
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import App from '../App';
 import { parseNumber } from '../src/screens/settings/BlockedNumbersScreen';
+import { getSettings } from '../src/store/settings';
 import NativeBlockedNumbers from '../src/specs/NativeBlockedNumbers';
 import NativeContacts from '../src/specs/NativeContacts';
 import NativeDialerRole from '../src/specs/NativeDialerRole';
@@ -32,8 +33,7 @@ const answer = (text: string) =>
   });
 const texts = () => tree.root.findAllByType(Text).map(n => [n.props.children].flat().join(''));
 // Tuş takımının alanı da arkada bağlı durur; adıyla bulunur.
-const field = () =>
-  tree.root.findAllByType(TextInput).find(n => n.props.accessibilityLabel === 'Number to block')!;
+const field = () => tree.root.findAllByType(TextInput).find(n => n.props.accessibilityLabel === 'Number to block')!;
 const type = (value: string) => act(async () => field().props.onChangeText(value));
 
 const render = () =>
@@ -52,6 +52,7 @@ const openList = async () => {
   await render();
   await press('More options');
   await press('Settings');
+  await press('Blocking and decline messages');
   await press('Blocked numbers');
 };
 
@@ -165,4 +166,16 @@ it('numara ayrıştırma', () => {
   expect(parseNumber(' +90 (555) 000-00-01 ')).toBe('+905550000001');
   expect(parseNumber('12')).toBeNull();
   expect(parseNumber('55+5')).toBeNull();
+});
+
+it("gizli numaraları engelleme varsayılan kapalıdır, Ayarlar'dan açılır", async () => {
+  expect(getSettings().blockHidden).toBe(false);
+  await render();
+  await press('More options');
+  await press('Settings');
+  await press('Blocking and decline messages');
+  await press('Block private numbers');
+  expect(getSettings().blockHidden).toBe(true);
+  await press('Block private numbers');
+  expect(getSettings().blockHidden).toBe(false);
 });

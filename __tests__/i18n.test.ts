@@ -1,13 +1,6 @@
 import en from '../src/i18n/en.json';
 import tr from '../src/i18n/tr.json';
-import {
-  dayHeader,
-  foldTurkish,
-  formatDuration,
-  indexLetter,
-  langFromLocale,
-  sortNames,
-} from '../src/i18n/format';
+import { dayHeader, foldTurkish, formatDuration, indexLetter, langFromLocale, sortNames } from '../src/i18n/format';
 
 describe('çeviri dosyaları', () => {
   it('en.json ve tr.json aynı anahtarlara sahip', () => {

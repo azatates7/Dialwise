@@ -66,13 +66,27 @@ describe('Kayıtlar ekranı', () => {
   it('satır oynatıcıyı açar; kayıt çalar ve duraklar', async () => {
     await open('Recordings');
     await press(/^Çağrı/);
-    await press('Play');
+    await press('Play, Çağrı');
     expect(recordings.play).toHaveBeenCalledWith(1);
-    await press('Pause');
+    await press('Speed: 1×');
+    expect(recordings.setSpeed).toHaveBeenLastCalledWith(1.5);
+    await press('Forward 10 seconds');
+    expect(recordings.seekTo).toHaveBeenLastCalledWith(10_000);
+    await press('Pause, Çağrı');
     expect(recordings.pause).toHaveBeenCalled();
     // Satır kapanınca oynatma biter.
     await press(/^Çağrı/);
     expect(recordings.stopPlayback).toHaveBeenCalledWith(1);
+  });
+
+  it('yuvarlak düğme satırı açıp hemen çalar, satırdaki çöp kutusu onayla siler', async () => {
+    await open('Recordings');
+    await press('Play, Çağrı');
+    expect(recordings.play).toHaveBeenCalledWith(1);
+    expect(nodes('Forward 10 seconds', 'onPress').length).toBeGreaterThan(0);
+    await press('Delete, Çağrı');
+    await confirm();
+    expect(recordings.remove).toHaveBeenCalledWith([1]);
   });
 
   it('sessiz kayıtta nedeni yazar', async () => {
@@ -83,12 +97,11 @@ describe('Kayıtlar ekranı', () => {
     recordings.list.mockResolvedValue(all);
   });
 
-  it('uzun basınca seçilen kayıtlar paylaşılır, onaydan sonra silinir', async () => {
+  it('uzun basınca seçilen kayıtlar paylaşılamaz, onaydan sonra silinir', async () => {
     await open('Recordings');
     await press(/^Çağrı/, 'onLongPress');
     await press(/^5552/);
-    await press('Share');
-    expect(recordings.share).toHaveBeenCalledWith([1, 2]);
+    expect(nodes('Share', 'onPress')).toHaveLength(0);
     await press('Delete');
     expect(recordings.remove).not.toHaveBeenCalled();
     await confirm();
@@ -125,7 +138,7 @@ describe('Kayıtlar ekranı', () => {
 describe('Otomatik kayıt ayarı', () => {
   it('varsayılan olarak kapalıdır ve açılınca tüm aramaları kaydeder', async () => {
     expect(getSettings().autoRecord).toBe('off');
-    await open('Settings');
+    await open('Settings', 'Call recording');
     expect(texts()).not.toContain('All calls');
     await press('Record calls automatically');
     expect(getSettings().autoRecord).toBe('all');
@@ -139,7 +152,7 @@ describe('Otomatik kayıt ayarı', () => {
   });
 
   it('mikrofon izni verilmezse kapalı kalır', async () => {
-    await open('Settings');
+    await open('Settings', 'Call recording');
     jest.mocked(PermissionsAndroid.check).mockResolvedValue(false);
     await press('Record calls automatically');
     // Açıklama kabul edilir, sistem izni verilmez.
@@ -153,13 +166,13 @@ describe('Otomatik kayıt ayarı', () => {
     const contact = { id: 7, name: 'Ayşe', starred: false, photo: '' };
     jest.mocked(NativeContacts).list.mockResolvedValue([contact]);
     updateSettings({ autoRecord: 'selected' });
-    await open('Settings', 'Contacts to record');
+    await open('Settings', 'Call recording', 'Contacts to record');
     await press('Ayşe');
     expect(recordings.setAutoRecordContact).toHaveBeenCalledWith(7, true);
   });
 
   it('eski kayıtları silme onay ister', async () => {
-    await open('Settings', 'After 30 days');
+    await open('Settings', 'Call recording', 'After 30 days');
     expect(getSettings().deleteAfterDays).toBe(0);
     expect(recordings.cleanUp).not.toHaveBeenCalled();
     await confirm();

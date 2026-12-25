@@ -1,0 +1,3 @@
+CFBundleDisplayName = "Dialwise";
+NSContactsUsageDescription = "Your contacts are shown, searched and edited in the app. They never leave your iPhone unless you share them.";
+NSCameraUsageDescription = "Used when you take a photo for a contact.";

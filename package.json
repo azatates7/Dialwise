@@ -1,6 +1,6 @@
 {
   "name": "com.azatates.dialwise",
-  "version": "2.0.0",
+  "version": "4.0.0",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -16,6 +16,16 @@
     "jsSrcsDir": "src/specs",
     "android": {
       "javaPackageName": "com.azatates.dialwise.specs"
+    },
+    "ios": {
+      "modulesProvider": {
+        "AppSettings": "DWAppSettingsModule",
+        "ContactEditor": "DWContactEditorModule",
+        "Contacts": "DWContactsModule",
+        "Device": "DWDeviceModule",
+        "FollowUps": "DWFollowUpsModule",
+        "Transfer": "DWTransferModule"
+      }
     }
   },
   "dependencies": {

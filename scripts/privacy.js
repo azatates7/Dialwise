@@ -4,7 +4,10 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const SECTIONS = ['noCollection', 'access', 'recordings', 'delete', 'responsibility', 'contact'];
+const SECTIONS = ['noCollection', 'access', 'recordings', 'backup', 'delete', 'responsibility', 'contact'];
+
+// Yalnızca iPhone sürümünde farklı olan bölümler ("….ios" anahtarları); kayıt sorumluluğu orada yoktur.
+const IOS_SECTIONS = ['access', 'recordings', 'backup', 'delete'];
 
 const load = lang => {
   const texts = JSON.parse(fs.readFileSync(path.join(root, `src/i18n/${lang}.json`), 'utf8'));
@@ -13,7 +16,13 @@ const load = lang => {
     lang,
     title: `${get('app.name')}: ${get('privacy.title')}`,
     updated: get('privacy.updated'),
-    sections: SECTIONS.map(s => ({ title: get(`privacy.${s}Title`), body: get(`privacy.${s}`) })),
+    sections: [
+      ...SECTIONS.map(s => ({ title: get(`privacy.${s}Title`), body: get(`privacy.${s}`) })),
+      ...IOS_SECTIONS.map(s => ({
+        title: `iPhone: ${texts[`privacy.${s}Title.ios`] ?? get(`privacy.${s}Title`)}`,
+        body: get(`privacy.${s}.ios`),
+      })),
+    ],
   };
 };
 const policies = [load('tr'), load('en')];

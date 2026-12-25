@@ -3,12 +3,19 @@ import { foldTurkish } from '../../i18n/format';
 import type { Contact, ContactPhone } from '../../native/Contacts';
 
 const KEY_LETTERS: Record<string, string> = {
-  '2': 'ABC', '3': 'DEF', '4': 'GHI', '5': 'JKL', '6': 'MNO', '7': 'PQRS', '8': 'TUV', '9': 'WXYZ',
+  '2': 'ABC',
+  '3': 'DEF',
+  '4': 'GHI',
+  '5': 'JKL',
+  '6': 'MNO',
+  '7': 'PQRS',
+  '8': 'TUV',
+  '9': 'WXYZ',
 };
 
 export const KEYS: { digit: string; letters: string }[] = [...'123456789*0#'].map(digit => ({
   digit,
-  letters: digit === '0' ? '+' : KEY_LETTERS[digit] ?? '',
+  letters: { '0': '+', '*': ',', '#': ';' }[digit] ?? KEY_LETTERS[digit] ?? '',
 }));
 
 const LETTER_TO_DIGIT = new Map(

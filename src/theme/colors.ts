@@ -16,7 +16,12 @@ export const lightColors = {
   callGreen: '#2DB84D',
   callRed: '#E5413B',
   missed: '#E5413B',
-  tabBar: '#F2F2F2',
+  tabBar: '#FFFFFF',
+  /** Vurgu renginin zemin tonu: seçili sekme, oynat düğmesi. */
+  accentSoft: '#DCE6FD',
+  greenSoft: '#D9F0DD',
+  onGreenSoft: '#1C6B30',
+  redSoft: '#FCE0DE',
 };
 
 export type ThemeColors = typeof lightColors;
@@ -47,5 +52,32 @@ export const darkColors: ThemeColors = {
   callGreen: '#34C759',
   callRed: '#FF453A',
   missed: '#FF453A',
-  tabBar: '#000000',
+  tabBar: '#1C1C1E',
+  accentSoft: '#22335C',
+  greenSoft: '#173D22',
+  onGreenSoft: '#8BE0A0',
+  redSoft: '#4A1D1A',
 };
+
+export type Tone = { background: string; text: string };
+
+/** Kişi dairelerinin ve ayar ikonlarının renkleri. İki listenin sırası aynıdır. */
+export const lightTones: readonly Tone[] = [
+  { background: '#DCE6FD', text: '#1F4FB8' },
+  { background: '#FBE3D3', text: '#96430F' },
+  { background: '#D9F0DD', text: '#1C6B30' },
+  { background: '#EBDDF8', text: '#6A2C9E' },
+  { background: '#FCDCE4', text: '#A11D48' },
+  { background: '#D5EFF0', text: '#13616A' },
+  { background: '#FBEBC4', text: '#7A5300' },
+];
+
+export const darkTones: readonly Tone[] = [
+  { background: '#22335C', text: '#A9C4FF' },
+  { background: '#54301A', text: '#FFC09A' },
+  { background: '#1B4427', text: '#9BE5AC' },
+  { background: '#412658', text: '#DDB8FA' },
+  { background: '#57202F', text: '#FFB0C4' },
+  { background: '#17444A', text: '#94E0E8' },
+  { background: '#4D3A10', text: '#F5D27C' },
+];

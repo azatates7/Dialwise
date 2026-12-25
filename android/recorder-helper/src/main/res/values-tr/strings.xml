@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Rehberim Kayıt Yardımcısı</string>
+    <string name="status_setup">Kurulumu tamamla</string>
+    <string name="status_ready">Hazır</string>
+    <string name="about">Bu yardımcı, aramaları Rehberim için kaydeder. Kaydı Rehberim’in ayarlarından açıp kapatırsın. Ses yalnızca Rehberim’e kaydedilir, telefonundan çıkmaz.\n\nBirçok ülkede kaydettiğini karşı tarafa söylemen gerekir. Bu senin sorumluluğundadır.</string>
+    <string name="mic_title">1. Mikrofon</string>
+    <string name="mic_done">1. Mikrofon: izin verildi</string>
+    <string name="mic_text">Yalnızca görüşme sırasında, Rehberim’de kayıt açıksa kullanılır.</string>
+    <string name="mic_action">Mikrofona izin ver</string>
+    <string name="access_title">2. Erişilebilirlik</string>
+    <string name="access_done">2. Erişilebilirlik: açık</string>
+    <string name="access_text">Android görüşme sırasında mikrofonu yalnızca erişilebilirlik servisi açık olan uygulamalara verir. Servis yalnızca bunun için gerekli: ekranını veya yazdıklarını okumaz.</string>
+    <string name="access_action">Erişilebilirlik ayarlarını aç</string>
+    <string name="restricted_text">Android ayarın kısıtlı olduğunu söylerse: uygulama bilgisini aç, sağ üstte ⋮ → “Kısıtlanmış ayarlara izin ver”e dokun. Sonra yeniden dene.</string>
+    <string name="info_action">Uygulama bilgisini aç</string>
+    <string name="service_name">Rehberim arama kaydı</string>
+    <string name="service_summary">Rehberim’in aramaları kaydetmesini sağlar</string>
+    <string name="service_description">Rehberim bir aramayı kaydederken mikrofonun açık kalmasını sağlar. Ekranını veya yazdıklarını okumaz.</string>
+</resources>

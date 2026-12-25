@@ -1,6 +1,7 @@
 package com.azatates.dialwise.modules
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,8 +9,8 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Bundle
+import android.telecom.PhoneAccount
 import android.telecom.TelecomManager
-import android.telephony.PhoneNumberUtils
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.azatates.dialwise.MainActivity
@@ -18,7 +19,6 @@ import com.azatates.dialwise.telecom.AudioInfo
 import com.azatates.dialwise.telecom.CallInfo
 import com.azatates.dialwise.telecom.CallManager
 import com.azatates.dialwise.telecom.EmergencyNumbers
-import com.azatates.dialwise.telecom.EndedCall
 import com.azatates.dialwise.telecom.InCallActivity
 import com.azatates.dialwise.telecom.Redial
 import com.azatates.dialwise.telecom.RedialPlan
@@ -76,6 +76,27 @@ class CallControlModule(reactContext: ReactApplicationContext) :
         }
     }
 
+    @SuppressLint("MissingPermission") // İkisi de aşağıda denetleniyor.
+    override fun callVoicemail(accountId: String?, promise: Promise) {
+        if (!hasPermission(Manifest.permission.CALL_PHONE) || !hasPermission(Manifest.permission.READ_PHONE_STATE)) {
+            promise.reject("E_PERMISSION", "Phone permissions are not granted")
+            return
+        }
+        val account = accountId?.let(SimAccounts::parse)
+        try {
+            if (telecom.getVoiceMailNumber(account).isNullOrEmpty()) {
+                promise.resolve(false)
+                return
+            }
+            val extras = Bundle()
+            account?.let { extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+            telecom.placeCall(Uri.fromParts(PhoneAccount.SCHEME_VOICEMAIL, "", null), extras)
+            promise.resolve(true)
+        } catch (e: SecurityException) {
+            promise.reject("E_PERMISSION", e.message, e)
+        }
+    }
+
     override fun answer(callId: String) = ui { CallManager.answer(callId) }
 
     override fun endAndAnswer(callId: String) = ui { CallManager.endAndAnswer(callId) }
@@ -109,6 +130,10 @@ class CallControlModule(reactContext: ReactApplicationContext) :
     }
 
     override fun merge(callId: String) = ui { CallManager.merge(callId) }
+
+    override fun split(callId: String) = ui { CallManager.split(callId) }
+
+    override fun continuePostDial(callId: String, send: Boolean) = ui { CallManager.continuePostDial(callId, send) }
 
     override fun showInCall() = ui {
         if (CallManager.activeCalls().isNotEmpty()) {
@@ -157,16 +182,12 @@ class CallControlModule(reactContext: ReactApplicationContext) :
         EmergencyNumbers.contains(reactApplicationContext, number)
 
     override fun formatNumber(number: String): String =
-        PhoneNumberUtils.formatNumber(number, SimCountry.iso(reactApplicationContext)) ?: number
+        SimCountry.format(reactApplicationContext, number)
 
     // ---- Okuma ----
 
     override fun getActiveCalls(): WritableArray =
         Arguments.createArray().apply { CallManager.activeCalls().forEach { pushMap(it.toMap()) } }
-
-    override fun getCallSummary(): WritableMap? = CallManager.summary?.toMap()
-
-    override fun closeCallSummary() = ui { CallManager.showSummary(null) }
 
     override fun getRedial(): WritableMap? = CallManager.redial?.toMap()
 
@@ -202,10 +223,6 @@ class CallControlModule(reactContext: ReactApplicationContext) :
 
     override fun onAudioStateChanged(audio: AudioInfo) = emitOnAudioStateChanged(audio.toMap())
 
-    override fun onSummaryChanged(call: EndedCall?) {
-        call?.let { emitOnCallSummary(it.toMap()) }
-    }
-
     override fun onRedialChanged(plan: RedialPlan?) {
         plan?.let { emitOnRedial(it.toMap()) }
     }
@@ -220,12 +237,6 @@ class CallControlModule(reactContext: ReactApplicationContext) :
         putDouble("dueAt", dueAt.toDouble())
     }
 
-    private fun EndedCall.toMap(): WritableMap = Arguments.createMap().apply {
-        putString("number", number)
-        putString("name", name)
-        putDouble("duration", (durationMs / 1000).toDouble())
-    }
-
     private fun CallInfo.toMap(): WritableMap = Arguments.createMap().apply {
         putString("id", id)
         putString("number", number)
@@ -238,6 +249,11 @@ class CallControlModule(reactContext: ReactApplicationContext) :
         putBoolean("canMerge", canMerge)
         putBoolean("conference", conference)
         putString("parentId", parentId)
+        putInt("simSlot", simSlot)
+        putString("simLabel", simLabel)
+        putBoolean("canSplit", canSplit)
+        putBoolean("canDrop", canDrop)
+        putString("postDial", postDial)
     }
 
     private fun AudioInfo.toMap(): WritableMap = Arguments.createMap().apply {

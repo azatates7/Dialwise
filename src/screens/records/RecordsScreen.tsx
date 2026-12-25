@@ -4,10 +4,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { RecordsProps } from '../../app/navigation';
 import { FilterChip } from '../../components/FilterChip';
 import { IconButton } from '../../components/IconButton';
+import { LIST_TUNING } from '../../components/listTuning';
 import { Notice } from '../../components/Notice';
 import { RecordingRow } from '../../components/RecordingRow';
 import { SearchField } from '../../components/SearchField';
-import { Separator } from '../../components/Separator';
+import { SectionTitle } from '../../components/SectionTitle';
 import { useRecordingActions } from '../../hooks/UseRecordingActions';
 import { useRecordings } from '../../hooks/UseRecordings';
 import { useI18n } from '../../i18n';
@@ -25,7 +26,7 @@ export function RecordsScreen({ route }: RecordsProps) {
     direction,
     numbers: route.params?.numbers,
   });
-  const { share, remove } = useRecordingActions();
+  const { remove } = useRecordingActions();
   const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [selected, setSelected] = useState(NONE);
@@ -95,12 +96,6 @@ export function RecordsScreen({ route }: RecordsProps) {
             {t('records.selected', { count: selectedIds.length })}
           </Text>
           <IconButton
-            icon="ic_share"
-            label={t('records.share')}
-            color={colors.accent}
-            onPress={() => share(selectedIds)}
-          />
-          <IconButton
             icon="ic_delete"
             label={t('records.delete')}
             color={colors.callRed}
@@ -123,29 +118,27 @@ export function RecordsScreen({ route }: RecordsProps) {
         </View>
       )}
       <SectionList
+        {...LIST_TUNING}
         sections={sections}
         keyExtractor={item => String(item.id)}
-        renderItem={({ item }) => (
+        renderItem={({ item, index, section }) => (
           <RecordingRow
             recording={item}
+            first={index === 0}
+            last={index === section.data.length - 1}
             expanded={!selecting && item.id === expandedId}
             selected={selecting ? selected.has(item.id) : null}
             onPress={selecting ? toggleSelected : toggleExpanded}
             onLongPress={toggleSelected}
-            onShare={share}
             onDelete={remove}
           />
         )}
-        renderSectionHeader={({ section }) => (
-          <Text style={[styles.section, { color: colors.textSecondary, backgroundColor: colors.background }]}>
-            {section.title}
-          </Text>
-        )}
-        ItemSeparatorComponent={Separator}
+        renderSectionHeader={({ section }) => <SectionTitle title={section.title} />}
+        stickySectionHeadersEnabled={false}
         ListEmptyComponent={empty}
         keyboardShouldPersistTaps="handled"
         onEndReached={loadMore}
-        onEndReachedThreshold={1}
+        onEndReachedThreshold={2}
         contentContainerStyle={styles.list}
       />
     </View>
@@ -158,5 +151,4 @@ const styles = StyleSheet.create({
   filters: { gap: 8, paddingHorizontal: 20 },
   count: { flex: 1, fontSize: 17, fontWeight: '600' },
   list: { flexGrow: 1, paddingBottom: 24 },
-  section: { fontSize: 14, fontWeight: '600', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6 },
 });

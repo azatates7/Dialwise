@@ -37,6 +37,22 @@ class FollowUpsModule(reactContext: ReactApplicationContext) : NativeFollowUpsSp
         }
     }
 
+    override fun listAllNotes(promise: Promise) = run(promise) {
+        Arguments.createArray().apply {
+            FollowUps.allNotes(context).forEach { (note, number, name) ->
+                pushMap(
+                    Arguments.createMap().apply {
+                        putDouble("id", note.id.toDouble())
+                        putString("text", note.text)
+                        putDouble("date", note.createdAt.toDouble())
+                        putString("number", number)
+                        putString("name", name)
+                    },
+                )
+            }
+        }
+    }
+
     override fun deleteNote(id: Double, promise: Promise) = run(promise) {
         FollowUpsDb.get(context).deleteNote(id.toLong())
         null

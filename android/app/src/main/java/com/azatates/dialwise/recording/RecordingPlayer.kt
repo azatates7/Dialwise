@@ -3,6 +3,7 @@ package com.azatates.dialwise.recording
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import java.io.File
 
 /**
@@ -15,6 +16,7 @@ class RecordingPlayer(private val onProgress: (Progress) -> Unit) {
 
     private val handler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
+    private var speed = 1f
 
     @Volatile
     var currentId: Long? = null
@@ -36,6 +38,7 @@ class RecordingPlayer(private val onProgress: (Progress) -> Unit) {
                 val existing = player
                 if (existing != null && currentId == id) {
                     existing.start()
+                    applySpeed(existing)
                 } else {
                     releasePlayer()
                     val p = MediaPlayer()
@@ -48,6 +51,7 @@ class RecordingPlayer(private val onProgress: (Progress) -> Unit) {
                     player = p
                     currentId = id
                     p.start()
+                    applySpeed(p)
                 }
                 handler.removeCallbacks(progressTick)
                 handler.post(progressTick)
@@ -85,6 +89,23 @@ class RecordingPlayer(private val onProgress: (Progress) -> Unit) {
             } catch (e: Exception) {
                 result(e)
             }
+        }
+    }
+
+    /** Sıfırdan farklı hız vermek duraklatılmış oynatıcıyı başlatır; o durumda play() uygular. */
+    fun setSpeed(value: Float) {
+        handler.post {
+            speed = value
+            player?.let { if (it.isPlaying) applySpeed(it) }
+        }
+    }
+
+    /** Hızı desteklemeyen cihazda kayıt normal hızda çalar. */
+    private fun applySpeed(p: MediaPlayer) {
+        try {
+            if (p.playbackParams.speed != speed) p.playbackParams = p.playbackParams.setSpeed(speed)
+        } catch (e: RuntimeException) {
+            Log.w("RecordingPlayer", "Could not change playback speed", e)
         }
     }
 

@@ -11,7 +11,8 @@ export function IconButton({ icon, label, color, onPress, onLongPress }: Props) 
       accessibilityLabel={label}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+    >
       <Icon name={icon} color={color} size={24} />
     </Pressable>
   );

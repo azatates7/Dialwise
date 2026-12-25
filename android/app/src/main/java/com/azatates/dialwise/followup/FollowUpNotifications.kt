@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.telecom.TelecomManager
-import android.telephony.PhoneNumberUtils
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -39,17 +38,14 @@ object FollowUpNotifications {
         if (!enabled(context)) return
         val texts = AppLanguage.localized(context)
         val number = reminder.number
-        val who = name.ifEmpty { PhoneNumberUtils.formatNumber(number, SimCountry.iso(context)) ?: number }
+        val who = name.ifEmpty { SimCountry.format(context, number) }
         val rejected = reminder.kind == Reminder.REJECTED
         val title = if (rejected) who else texts.getString(R.string.follow_up_callback_title, who)
         val text = when {
             rejected -> rejectedText(texts, reminder.callAt)
             else -> reminder.note.ifEmpty { texts.getString(R.string.follow_up_callback_text) }
         }
-        val tel = Uri.fromParts("tel", number, null)
-        val open = Intent(Intent.ACTION_VIEW, tel, context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val sms = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null))
+        val open = Intent(Intent.ACTION_VIEW, Uri.fromParts("tel", number, null), context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_call)
@@ -59,8 +55,8 @@ object FollowUpNotifications {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setContentIntent(activity(context, open))
-            .addAction(R.drawable.ic_call, texts.getString(R.string.follow_up_call), activity(context, callIntent(context, tel)))
-            .addAction(R.drawable.ic_message, texts.getString(R.string.follow_up_message), activity(context, sms))
+            .addAction(R.drawable.ic_call, texts.getString(R.string.follow_up_call), call(context, number))
+            .addAction(R.drawable.ic_message, texts.getString(R.string.follow_up_message), message(context, number))
             .build()
         val tag = if (rejected) rejectedTag(reminder.numberKey) else "callback:${reminder.id}"
         NotificationManagerCompat.from(context).notify(tag, ID, notification)
@@ -81,6 +77,15 @@ object FollowUpNotifications {
             texts.getString(R.string.follow_up_rejected_hours, minutes / 60)
         }
     }
+
+    /** Bildirim düğmeleri; cevapsız arama bildirimi de kullanır. */
+    fun call(context: Context, number: String): PendingIntent =
+        activity(context, callIntent(context, Uri.fromParts("tel", number, null)))
+
+    fun message(context: Context, number: String): PendingIntent = activity(
+        context,
+        Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 
     private fun callIntent(context: Context, tel: Uri): Intent {
         val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) ==

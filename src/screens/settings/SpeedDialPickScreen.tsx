@@ -1,34 +1,20 @@
-import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, ToastAndroid, View } from 'react-native';
+import React from 'react';
 import type { SpeedDialPickProps } from '../../app/navigation';
-import { Avatar } from '../../components/Avatar';
-import { Notice } from '../../components/Notice';
-import { SearchField } from '../../components/SearchField';
+import { ContactPicker } from '../../components/ContactPicker';
 import { pickNumber } from '../../components/SimPicker';
 import { useI18n } from '../../i18n';
 import type { Contact } from '../../native/Contacts';
-import { requestContactsPermission } from '../../native/Permissions';
-import { refreshContacts, useContacts } from '../../store/contacts';
+import { Toast } from '../../native/Toast';
 import { getSettings, updateSettings } from '../../store/settings';
-import { useTheme } from '../../theme';
-import { searchContacts } from '../contacts/contactList';
 
 /** Hızlı arama tuşuna kişi seçimi. Birden çok numarası varsa hangisi olduğu sorulur. */
 export function SpeedDialPickScreen({ route, navigation }: SpeedDialPickProps) {
   const { digit } = route.params;
-  const { colors } = useTheme();
   const { t } = useI18n();
-  const { status, contacts, phones } = useContacts();
-  const [query, setQuery] = useState('');
-  const rows = useMemo(
-    () => (query.trim() ? searchContacts(contacts, phones, query) : contacts),
-    [contacts, phones, query],
-  );
 
-  const choose = async (contact: Contact) => {
-    const numbers = phones.filter(p => p.contactId === contact.id).map(p => p.number);
+  const choose = async (contact: Contact, numbers: string[]) => {
     if (numbers.length === 0) {
-      ToastAndroid.show(t('contacts.noNumber'), ToastAndroid.SHORT);
+      Toast.show(t('contacts.noNumber'), Toast.SHORT);
       return;
     }
     const number = numbers.length > 1 ? await pickNumber(numbers) : numbers[0];
@@ -37,49 +23,6 @@ export function SpeedDialPickScreen({ route, navigation }: SpeedDialPickProps) {
       navigation.goBack();
     }
   };
-  const allow = () => {
-    requestContactsPermission()
-      .then(refreshContacts)
-      .catch(() => undefined);
-  };
 
-  const empty = {
-    loading: undefined,
-    denied: <Notice text={t('contacts.permission')} action={t('recents.allow')} onAction={allow} />,
-    error: <Notice text={t('contacts.error')} action={t('common.retry')} onAction={refreshContacts} />,
-    ready: <Notice text={t(query.trim() ? 'common.noResults' : 'contacts.empty')} />,
-  }[status];
-
-  return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <SearchField value={query} onChange={setQuery} />
-      <FlatList
-        data={rows}
-        keyExtractor={item => String(item.id)}
-        renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={item.name}
-            onPress={() => choose(item)}
-            style={[styles.row, { backgroundColor: colors.surface }]}
-          >
-            <Avatar name={item.name} photo={item.photo} size={40} />
-            <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-              {item.name}
-            </Text>
-          </Pressable>
-        )}
-        ListEmptyComponent={empty}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
-      />
-    </View>
-  );
+  return <ContactPicker onPick={choose} />;
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, paddingTop: 4 },
-  list: { flexGrow: 1, paddingTop: 8, paddingBottom: 24 },
-  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20 },
-  name: { flex: 1, fontSize: 17 },
-});

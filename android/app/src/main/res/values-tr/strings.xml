@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Rehberim</string>
     <string name="channel_incoming_calls">Gelen aramalar</string>
+    <string name="channel_incoming_quiet">Gelen arama (arama ekranı açıkken)</string>
     <string name="channel_ongoing_calls">Devam eden aramalar</string>
     <string name="unknown_caller">Bilinmeyen</string>
     <string name="channel_recording">Arama kaydı</string>
@@ -22,4 +23,16 @@
     <string name="follow_up_message">Mesaj</string>
     <string name="recording_empty_text">Mikrofon açıktı ama kayda hiç ses gelmedi.</string>
     <string name="conference_call">Konferans</string>
+    <string name="channel_birthdays">Doğum günleri</string>
+    <string name="birthday_title">Bugün %1$s kişisinin doğum günü</string>
+    <string name="birthday_text">Aramak veya mesaj göndermek için dokun.</string>
+    <string name="channel_missed_calls">Cevapsız aramalar</string>
+    <string name="hidden_number">Gizli numara</string>
+    <string name="missed_remind">Hatırlat</string>
+    <string name="missed_reminder_set">1 saat sonra hatırlatılacak</string>
+    <string name="voicemail">Sesli mesaj</string>
+    <plurals name="missed_calls">
+        <item quantity="one">Cevapsız arama</item>
+        <item quantity="other">%d cevapsız arama</item>
+    </plurals>
 </resources>

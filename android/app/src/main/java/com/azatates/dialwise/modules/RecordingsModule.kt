@@ -1,16 +1,14 @@
 package com.azatates.dialwise.modules
 
 import android.Manifest
-import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.util.Log
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import com.azatates.dialwise.contacts.ContactLookup
 import com.azatates.dialwise.recording.CallLogMatcher
 import com.azatates.dialwise.recording.RecordingController
+import com.azatates.dialwise.recording.RecordingHelper
 import com.azatates.dialwise.recording.RecordingNotifications
 import com.azatates.dialwise.recording.RecordingPlayer
 import com.azatates.dialwise.recording.RecordingsDb
@@ -29,7 +27,7 @@ import com.facebook.react.bridge.WritableMap
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Görüşme kaydı komutları, kayıt listesi, oynatma ve paylaşma. */
+/** Görüşme kaydı komutları, kayıt listesi ve oynatma. */
 class RecordingsModule(reactContext: ReactApplicationContext) :
     NativeRecordingsSpec(reactContext), RecordingController.Listener {
 
@@ -100,26 +98,6 @@ class RecordingsModule(reactContext: ReactApplicationContext) :
         null
     }
 
-    override fun share(ids: ReadableArray, promise: Promise) = run(promise) {
-        val context = reactApplicationContext
-        val uris = find(ids).map { File(it.filePath) }.filter { it.exists() }
-            .map { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) }
-        check(uris.isNotEmpty()) { "No recording file to share" }
-        val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
-            type = "audio/mp4"
-            if (uris.size == 1) {
-                putExtra(Intent.EXTRA_STREAM, uris[0])
-            } else {
-                putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList<Uri>(uris))
-            }
-            // Okuma izninin seçiciden geçmesi için.
-            clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        open(Intent.createChooser(send, null))
-        null
-    }
-
     override fun getStorageUsage(promise: Promise) = run(promise) {
         val all = db.all()
         Arguments.createMap().apply {
@@ -148,6 +126,8 @@ class RecordingsModule(reactContext: ReactApplicationContext) :
     override fun pause() = player.pause()
 
     override fun seekTo(positionMs: Double) = player.seekTo(positionMs.toInt())
+
+    override fun setSpeed(speed: Double) = player.setSpeed(speed.toFloat())
 
     override fun stopPlayback(id: Double) = player.stop(id.toLong())
 
@@ -180,6 +160,32 @@ class RecordingsModule(reactContext: ReactApplicationContext) :
         } catch (e: Exception) {
             Log.w(NAME, "Could not open notification settings", e)
         }
+    }
+
+    // ---- Kayıt yardımcısı ----
+
+    override fun getHelperStatus(promise: Promise) {
+        if (!RecordingHelper.isInstalled(reactApplicationContext)) {
+            promise.resolve("none")
+            return
+        }
+        UiThreadUtil.runOnUiThread {
+            var connection: RecordingHelper.Connection? = null
+            connection = RecordingHelper.connect(reactApplicationContext) { remote ->
+                val ready = try {
+                    remote?.isReady == true
+                } catch (e: Exception) {
+                    Log.w(NAME, "Could not read the helper's status", e)
+                    false
+                }
+                promise.resolve(if (ready) "ready" else "setup")
+                connection?.close()
+            }
+        }
+    }
+
+    override fun openHelper() {
+        reactApplicationContext.packageManager.getLaunchIntentForPackage(RecordingHelper.PACKAGE)?.let(::open)
     }
 
     // ---- Yardımcılar ----

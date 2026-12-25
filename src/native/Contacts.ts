@@ -23,7 +23,8 @@ export const Contacts = {
   getById: (id: number) => NativeContacts.getById(id),
   /** Numaranın kayıtlı olduğu kişinin id'si; kayıtlı değilse 0. */
   findByNumber: (number: string) => NativeContacts.findByNumber(number),
-  openInsert: (number: string | null = null) => NativeContacts.openInsert(number),
-  openEdit: (id: number) => NativeContacts.openEdit(id),
+  /** Ana ekran kısayolundaki kalıcı anahtardan kişi id'si; kişi silinmişse 0. */
+  idOfKey: (key: string) => NativeContacts.idOfKey(key),
+  setStarred: (id: number, starred: boolean) => NativeContacts.setStarred(id, starred),
   onChanged: (handler: () => void) => NativeContacts.onContactsChanged(handler),
 };

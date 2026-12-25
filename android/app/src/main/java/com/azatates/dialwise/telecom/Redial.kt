@@ -77,7 +77,7 @@ object Redial {
         }
         // Sistem aramayı başlatmadıysa (örneğin uçak modu) ekran açık kalmasın.
         handler.postDelayed({
-            if (CallManager.activeCalls().isEmpty() && CallManager.redial == null && CallManager.summary == null) cancel()
+            if (CallManager.activeCalls().isEmpty() && CallManager.redial == null) cancel()
         }, DIAL_TIMEOUT_MS)
     }
 

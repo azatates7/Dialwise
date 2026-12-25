@@ -22,6 +22,8 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    // İlk pencere açılmadan: yanlış renkte zemin yanıp sönmesin.
+    AppTheme.apply(this)
     loadReactNative(this)
   }
 }

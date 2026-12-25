@@ -3,24 +3,23 @@ package com.azatates.dialwise.modules
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.CallLog.Calls
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
-import android.telephony.SubscriptionManager
-import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.azatates.dialwise.contacts.ContactLookup
 import com.azatates.dialwise.recording.RecordedCalls
 import com.azatates.dialwise.recording.RecordingsDb
 import com.azatates.dialwise.specs.NativeCallLogSpec
+import com.azatates.dialwise.telecom.MissedCalls
 import com.azatates.dialwise.telecom.SimAccounts
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -84,6 +83,7 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
     // İzin manifest'te yok: bu çağrı varsayılan telefon uygulamasına izinsiz açık.
     @SuppressLint("MissingPermission")
     override fun markMissedAsRead() {
+        MissedCalls.cancelAll(reactApplicationContext)
         val telecom = reactApplicationContext.getSystemService(TelecomManager::class.java) ?: return
         if (telecom.defaultDialerPackage != reactApplicationContext.packageName) return
         try {
@@ -91,7 +91,43 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
         } catch (e: SecurityException) {
             Log.w(NAME, "Could not clear missed calls", e)
         }
+        // Bazı telefonlarda sistem yalnızca bildirimi kaldırır; alt menüdeki sayı kalmasın.
+        if (!hasPermission(Manifest.permission.WRITE_CALL_LOG)) return
+        executor.execute {
+            try {
+                // Boş güncelleme de değişiklik bildirimi yollayabileceği için önce sayılır.
+                if (newMissed() == 0) return@execute
+                val seen = ContentValues().apply {
+                    put(Calls.NEW, 0)
+                    put(Calls.IS_READ, 1)
+                }
+                resolver.update(Calls.CONTENT_URI, seen, NEW_MISSED, null)
+            } catch (e: Exception) {
+                Log.w(NAME, "Could not mark missed calls as read", e)
+            }
+        }
     }
+
+    override fun countNewMissed(promise: Promise) {
+        val telecom = reactApplicationContext.getSystemService(TelecomManager::class.java)
+        if (telecom?.defaultDialerPackage != reactApplicationContext.packageName ||
+            !hasPermission(Manifest.permission.READ_CALL_LOG)
+        ) {
+            promise.resolve(0.0)
+            return
+        }
+        executor.execute {
+            try {
+                observe()
+                promise.resolve(newMissed().toDouble())
+            } catch (e: Exception) {
+                promise.reject("E_CALL_LOG", e.message, e)
+            }
+        }
+    }
+
+    private fun newMissed(): Int =
+        resolver.query(Calls.CONTENT_URI, arrayOf(Calls._ID), NEW_MISSED, null, null)?.use { it.count } ?: 0
 
     override fun remove(ids: ReadableArray, promise: Promise) {
         val rows = ids.toArrayList().filterIsInstance<Double>().map { it.toLong() }
@@ -141,7 +177,7 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
             .build()
         val selection = types?.let { "${Calls.TYPE} IN (${it.joinToString()})" }
 
-        val slots = simSlots()
+        val slots = SimAccounts.slots(reactApplicationContext)
         val names = HashMap<String, String?>()
         val recorded = RecordingsDb.get(reactApplicationContext).recordedCalls()
         val rows = ArrayList<WritableMap>()
@@ -176,21 +212,6 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
         }
     }
 
-    /** SIM hesabı → yuva numarası. Tek SIM varsa rozet gerekmediği için boş döner. */
-    private fun simSlots(): Map<PhoneAccountHandle, Int> {
-        val accounts = SimAccounts.list(reactApplicationContext)
-        if (accounts.size < 2) return emptyMap()
-        return accounts.withIndex().associate { (index, handle) -> handle to (slotOf(handle) ?: (index + 1)) }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun slotOf(handle: PhoneAccountHandle): Int? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        val telephony = reactApplicationContext.getSystemService(TelephonyManager::class.java) ?: return null
-        val index = SubscriptionManager.getSlotIndex(telephony.getSubscriptionId(handle))
-        return if (index >= 0) index + 1 else null
-    }
-
     private fun typeName(type: Int): String = when (type) {
         Calls.INCOMING_TYPE, Calls.ANSWERED_EXTERNALLY_TYPE -> "incoming"
         Calls.OUTGOING_TYPE -> "outgoing"
@@ -206,6 +227,7 @@ class CallLogModule(reactContext: ReactApplicationContext) : NativeCallLogSpec(r
     companion object {
         const val NAME = NativeCallLogSpec.NAME
         private const val MAX_LIMIT = 500
+        private const val NEW_MISSED = "${Calls.TYPE} = ${Calls.MISSED_TYPE} AND ${Calls.NEW} = 1"
 
         private val FILTERS = mapOf(
             "missed" to listOf(Calls.MISSED_TYPE),

@@ -6,6 +6,7 @@ import NativeCallControl from '../src/specs/NativeCallControl';
 import NativeContacts from '../src/specs/NativeContacts';
 import NativeDialerRole from '../src/specs/NativeDialerRole';
 import NativeFollowUps from '../src/specs/NativeFollowUps';
+import NativeRecordings from '../src/specs/NativeRecordings';
 import { getSettings, updateSettings } from '../src/store/settings';
 
 const contacts = jest.mocked(NativeContacts);
@@ -24,11 +25,14 @@ const render = () =>
   act(async () => {
     tree = ReactTestRenderer.create(<App />);
   });
-const openSettings = async (row: string) => {
+const openSettings = async (section: string, ...rows: string[]) => {
   await render();
   await press('More options');
   await press('Settings');
-  await press(row);
+  await press(section);
+  for (const row of rows) {
+    await press(row);
+  }
 };
 
 beforeEach(() => {
@@ -42,7 +46,7 @@ beforeEach(() => {
   contacts.list.mockResolvedValue([ali]);
   contacts.listPhones.mockResolvedValue([{ contactId: 1, number: '+905550000001' }]);
   contacts.getById.mockResolvedValue({ ...ali, numbers: [{ number: '+905550000001', label: 'Mobile' }] });
-  updateSettings({ speedDial: {}, rejectMessages: null, rejectedReminder: true, afterCallNote: true });
+  updateSettings({ speedDial: {}, rejectMessages: null, rejectedReminder: true });
 });
 afterEach(async () => act(async () => tree.unmount()));
 
@@ -64,7 +68,7 @@ describe('Hızlı arama', () => {
   });
 
   it("Ayarlar'dan atanır ve kaldırılır", async () => {
-    await openSettings('Speed dial');
+    await openSettings('Contacts and speed dial', 'Speed dial');
     await press('3, Choose contact');
     const rows = find('Ali Kaya', 'onPress');
     await act(async () => rows[rows.length - 1].props.onPress());
@@ -75,7 +79,7 @@ describe('Hızlı arama', () => {
 });
 
 it('ret mesajları eklenir, düzenlenir, silinir ve varsayılana döner', async () => {
-  await openSettings('Decline messages');
+  await openSettings('Blocking and decline messages', 'Decline messages');
   await type('New message', ' Busy ');
   await press('Add');
   expect(getSettings().rejectMessages).toHaveLength(5);
@@ -84,8 +88,12 @@ it('ret mesajları eklenir, düzenlenir, silinir ve varsayılana döner', async 
   await type('Edit message', 'Very busy');
   await press('Save');
   expect(getSettings().rejectMessages?.[4]).toBe('Very busy');
-  await press("Remove, I'm in a meeting.");
-  expect(getSettings().rejectMessages).not.toContain("I'm in a meeting.");
+  await press(
+    "Remove, I'm in a meeting and can't pick up. If it's urgent, can you text me? I can call back when I'm free.",
+  );
+  expect(getSettings().rejectMessages).not.toContain(
+    "I'm in a meeting and can't pick up. If it's urgent, can you text me? I can call back when I'm free.",
+  );
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   await press('Restore default messages');
   await act(async () => (alert.mock.calls[0][2] as AlertButton[])[1].onPress?.());
@@ -98,7 +106,7 @@ it('otomatik kayıt, açıklama kabul edilip mikrofon izni verilince açılır',
   const answer = (i: number) =>
     act(async () => (alert.mock.calls[alert.mock.calls.length - 1][2] as AlertButton[])[i].onPress?.());
   updateSettings({ autoRecord: 'off' });
-  await openSettings('Speed dial');
+  await openSettings('Call recording');
   check.mockResolvedValue(false);
   const request = jest.mocked(PermissionsAndroid.requestMultiple);
   request.mockClear();
@@ -119,16 +127,15 @@ it('otomatik kayıt, açıklama kabul edilip mikrofon izni verilince açılır',
 
 it('görüşmede Bluetooth kullanmama ayarı varsayılan olarak kapalıdır ve açılabilir', async () => {
   expect(getSettings().avoidBluetooth).toBe(false);
-  await openSettings("Don't use Bluetooth for calls");
+  await openSettings('Calls and ringing', "Don't use Bluetooth for calls");
   expect(getSettings().avoidBluetooth).toBe(true);
   await press("Don't use Bluetooth for calls");
   expect(getSettings().avoidBluetooth).toBe(false);
 });
 
-it('hatırlatma ve not ekranı ayarlardan kapatılır', async () => {
-  await openSettings('Remind me of declined calls');
-  await press('Note screen after calls');
-  expect(getSettings()).toMatchObject({ rejectedReminder: false, afterCallNote: false });
+it('reddedilen arama hatırlatması ayarlardan kapatılır', async () => {
+  await openSettings('Reminders and redial', 'Remind me of declined calls');
+  expect(getSettings().rejectedReminder).toBe(false);
 });
 
 it('kişi detayında notlar ve hatırlatmalar görünür, onayla silinir', async () => {
@@ -142,6 +149,11 @@ it('kişi detayında notlar ve hatırlatmalar görünür, onayla silinir', async
   await press('Ali Kaya');
   expect(followUps.listNotes).toHaveBeenCalledWith(['+905550000001']);
   expect(texts()).toEqual(expect.arrayContaining(['Teklifi gönder', 'Call back reminder']));
+  await press('Add note');
+  await type('Add note', ' Yeni not ');
+  await press('Save');
+  expect(followUps.save).toHaveBeenCalledWith('+905550000001', 'Yeni not', 0);
+  expect(field('Add note')).toBeUndefined();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   await press('Delete note, Teklifi gönder');
   expect(followUps.deleteNote).not.toHaveBeenCalled();
@@ -149,4 +161,51 @@ it('kişi detayında notlar ve hatırlatmalar görünür, onayla silinir', async
   expect(followUps.deleteNote).toHaveBeenCalledWith(7);
   followUps.listNotes.mockResolvedValue([]);
   followUps.listReminders.mockResolvedValue([]);
+});
+
+it('Notlarım tüm notları gösterir, arar ve kişiyi açar', async () => {
+  const note = (id: number, name: string, text: string) => ({
+    id,
+    name,
+    text,
+    number: `+90555000000${id}`,
+    date: Date.now(),
+  });
+  followUps.listAllNotes.mockResolvedValue([note(1, 'Ali Kaya', 'Teklifi gönder'), note(2, '', 'Kargo')]);
+  contacts.findByNumber.mockResolvedValue(1);
+  await render();
+  await press('More options');
+  await press('My notes');
+  expect(texts()).toEqual(expect.arrayContaining(['Ali Kaya', 'Teklifi gönder', '+905550000002', 'Kargo']));
+  await type('Search', 'teklif');
+  expect(texts()).not.toContain('Kargo');
+  await press('Ali Kaya, Teklifi gönder');
+  expect(contacts.getById).toHaveBeenCalledWith(1);
+  contacts.findByNumber.mockResolvedValue(0);
+});
+
+it("Notlarım'dan kişi seçilip not yazılır", async () => {
+  followUps.listAllNotes.mockResolvedValue([]);
+  await render();
+  await press('More options');
+  await press('My notes');
+  await press('Add note');
+  const rows = find('Ali Kaya', 'onPress');
+  await act(async () => rows[rows.length - 1].props.onPress());
+  // Yazma alanı açık gelir.
+  await type('Add note', 'Teklif');
+  await press('Save');
+  expect(followUps.save).toHaveBeenCalledWith('+905550000001', 'Teklif', 0);
+});
+
+it("kayıt yardımcısı yalnızca kuruluysa Ayarlar'da görünür ve açılır", async () => {
+  const recordings = jest.mocked(NativeRecordings);
+  await openSettings('Call recording');
+  expect(find('Recording helper', 'onPress')).toHaveLength(0);
+  await act(async () => tree.unmount());
+  recordings.getHelperStatus.mockResolvedValue('setup');
+  await openSettings('Call recording', 'Recording helper');
+  expect(texts()).toContain("Setup isn't finished. Tap to open");
+  expect(recordings.openHelper).toHaveBeenCalled();
+  recordings.getHelperStatus.mockResolvedValue('none');
 });

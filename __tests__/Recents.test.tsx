@@ -1,12 +1,15 @@
 import React from 'react';
-import { Alert, Linking, PermissionsAndroid, Text, TextInput } from 'react-native';
+import { Alert, Linking, PermissionsAndroid, Text, TextInput, ToastAndroid } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SimPickerHost } from '../src/components/SimPicker';
 import type { CallLogEntry } from '../src/native/CallLog';
-import { groupByDay } from '../src/screens/recents/callLogView';
+import { groupByDay, groupCalls } from '../src/screens/recents/callLogView';
 import { RecentsScreen } from '../src/screens/recents/RecentsScreen';
 import NativeCallControl from '../src/specs/NativeCallControl';
 import NativeCallLog from '../src/specs/NativeCallLog';
+import NativeFollowUps from '../src/specs/NativeFollowUps';
 import NativeDialerRole from '../src/specs/NativeDialerRole';
 
 const log = jest.mocked(NativeCallLog);
@@ -23,6 +26,8 @@ const entry = (id: number, over: Partial<CallLogEntry> = {}): CallLogEntry => ({
   recordingId: 0,
   ...over,
 });
+
+const Stack = createNativeStackNavigator();
 
 describe('groupByDay', () => {
   const now = new Date(2026, 11, 23, 15, 0);
@@ -50,6 +55,18 @@ describe('groupByDay', () => {
   });
 });
 
+it('groupCalls: yalnızca art arda ve aynı numara birleşir, gizli numaralar birleşmez', () => {
+  const ids = groupCalls([
+    entry(6, { number: '+905550000001' }),
+    entry(5, { number: '05550000001' }),
+    entry(4, { number: '+905550000002' }),
+    entry(3, { number: '+905550000001' }),
+    entry(2, { number: '' }),
+    entry(1, { number: '' }),
+  ]).map(g => g.calls.map(c => c.id));
+  expect(ids).toEqual([[6, 5], [4], [3], [2], [1]]);
+});
+
 describe('Son aramalar ekranı', () => {
   let tree: ReactTestRenderer.ReactTestRenderer;
   let permission: jest.SpyInstance;
@@ -58,7 +75,10 @@ describe('Son aramalar ekranı', () => {
     await act(async () => {
       tree = ReactTestRenderer.create(
         <NavigationContainer>
-          <RecentsScreen />
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="Recents" component={RecentsScreen} />
+          </Stack.Navigator>
+          <SimPickerHost />
         </NavigationContainer>,
       );
     });
@@ -99,10 +119,10 @@ describe('Son aramalar ekranı', () => {
   it('satır açılınca ara ve mesaj çalışır', async () => {
     log.query.mockResolvedValue([entry(1, { name: 'Ayşe' })]);
     await render();
-    expect(tree.root.findAllByProps({ accessibilityLabel: 'Call' })).toHaveLength(0);
-    await press(/^Ayşe/);
-    await press('Call');
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Message' })).toHaveLength(0);
+    await press('Call, Ayşe');
     expect(NativeCallControl.placeCall).toHaveBeenCalledWith('+905550000000', null);
+    await press(/^Ayşe/);
     await press('Message');
     expect(Linking.openURL).toHaveBeenCalledWith('sms:%2B905550000000');
   });
@@ -131,9 +151,9 @@ describe('Son aramalar ekranı', () => {
   it('gizli numarada işlem sunulmaz', async () => {
     log.query.mockResolvedValue([entry(1, { number: '' })]);
     await render();
-    expect(texts()).toContain('Private number');
     await press(/^Private/);
-    expect(tree.root.findAllByProps({ accessibilityLabel: 'Call' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Message' })).toHaveLength(0);
+    expect(tree.root.findAll(n => /^Call,/.test(n.props.accessibilityLabel ?? ''))).toHaveLength(0);
   });
 
   it('gelen ve giden filtreleri', async () => {
@@ -143,6 +163,54 @@ describe('Son aramalar ekranı', () => {
     expect(log.query).toHaveBeenLastCalledWith({ limit: 50, offset: 0, type: 'incoming' });
     await press('Outgoing');
     expect(log.query).toHaveBeenLastCalledWith({ limit: 50, offset: 0, type: 'outgoing' });
+  });
+
+  it('hatırlatma yalnızca cevapsız kalan aramalarda kurulur', async () => {
+    const save = jest.mocked(NativeFollowUps).save;
+    jest.spyOn(ToastAndroid, 'show').mockImplementation(() => undefined);
+    log.query.mockResolvedValue([
+      entry(1, { name: 'Cevaplanan' }),
+      entry(2, { name: 'Konuşulan', type: 'outgoing' }),
+      entry(3, { name: 'Açmayan', type: 'outgoing', duration: 0 }),
+      entry(4, { name: 'Kaçan', type: 'missed', duration: 0 }),
+    ]);
+    await render();
+    const offered = () => tree.root.findAllByProps({ accessibilityLabel: 'Remind me' }).length > 0;
+    for (const [name, expected] of [
+      ['Cevaplanan', false],
+      ['Konuşulan', false],
+      ['Açmayan', true],
+      ['Kaçan', true],
+    ] as const) {
+      await press(new RegExp(`^${name}`));
+      expect([name, offered()]).toEqual([name, expected]);
+    }
+    const before = Date.now();
+    await press('Remind me');
+    await press('In 1 hour');
+    expect(save).toHaveBeenCalledWith('+905550000000', '', expect.any(Number));
+    expect(Math.abs(save.mock.calls[0][2] - before - 3600_000)).toBeLessThan(5000);
+  });
+
+  it('art arda aramalar tek satırdır; açılınca hepsi görünür ve birlikte seçilir', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    log.query.mockResolvedValue([
+      entry(3, { name: 'Ayşe', type: 'missed', duration: 0 }),
+      entry(2, { name: 'Ayşe', recordingId: 7 }),
+      entry(1, { name: 'Cem' }),
+    ]);
+    await render();
+    expect(tree.root.findAll(n => /^Listen/.test(n.props.accessibilityLabel ?? ''))).toHaveLength(0);
+    await press(/^Ayşe \(2\), Missed/);
+    expect(tree.root.findAll(n => /^Listen, Incoming/.test(n.props.accessibilityLabel ?? '')).length).toBeGreaterThan(
+      0,
+    );
+    await act(async () => {
+      tree.root
+        .find(n => typeof n.props.onLongPress === 'function' && /^Ayşe/.test(n.props.accessibilityLabel))
+        .props.onLongPress();
+    });
+    expect(texts()).toContain('2 selected');
   });
 
   describe('silme', () => {

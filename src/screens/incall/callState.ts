@@ -32,6 +32,13 @@ export function isEnding(call: CallInfo): boolean {
   return call.state === 'disconnecting' || call.state === 'disconnected';
 }
 
+/** "SIM 2 · İş hattı"; SIM'e ad verilmediyse yalnızca "SIM 2". */
+export function simName({ simSlot, simLabel }: Pick<CallInfo, 'simSlot' | 'simLabel'>): string {
+  const slot = `SIM ${simSlot}`;
+  const label = simLabel.trim();
+  return label === '' || label.replace(/\s/g, '').toUpperCase() === `SIM${simSlot}` ? slot : `${slot} · ${label}`;
+}
+
 /** Durum satırı metni. null ise süre sayacı gösterilir. */
 export function statusKey(call: CallInfo): TKey | null {
   switch (call.state) {

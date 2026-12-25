@@ -2,4 +2,7 @@
 <resources>
     <!-- src/theme/colors.ts içindeki lightColors.background ile aynı olmalı. -->
     <color name="background">#F2F2F2</color>
+    <!-- Bildirim simgesinin rengi -->
+    <color name="call_green">#1FA344</color>
+    <color name="missed_call">#E02B2B</color>
 </resources>

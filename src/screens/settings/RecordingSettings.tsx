@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, StyleSheet, Text, View } from 'react-native';
 import { NavigationProp, useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { RootStackParamList } from '../../app/navigation';
 import { useMicrophonePermission } from '../../hooks/UseMicrophonePermission';
@@ -11,7 +11,7 @@ import { Choice, LinkRow, settingStyles as shared, Toggle } from './SettingRows'
 
 const KEEP_DAYS = [0, 30, 90, 365];
 
-/** Ayarlar'ın "Arama kaydı" bölümü. Kayıt varsayılan olarak kapalıdır. */
+/** "Arama kaydı" bölümü. Kayıt varsayılan olarak kapalıdır. */
 export function RecordingSettings() {
   const { colors } = useTheme();
   const { t, lang } = useI18n();
@@ -20,6 +20,10 @@ export function RecordingSettings() {
   const askMicrophone = useMicrophonePermission();
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [contactCount, setContactCount] = useState(0);
+  /** Ayrı kurulan yardımcı; kurulu değilse ('none') hiçbir şey gösterilmez. */
+  const [helper, setHelper] = useState('none');
+  /** Son kayıtta Android mikrofonu kapatmış mı. */
+  const [blocked, setBlocked] = useState(false);
 
   // Kişi seçiminden veya Kayıtlar'dan dönünce sayılar güncellenir.
   useFocusEffect(
@@ -28,13 +32,27 @@ export function RecordingSettings() {
         Recordings.getStorageUsage()
           .then(setUsage)
           .catch(() => undefined);
+        Recordings.list({ limit: 1, offset: 0 })
+          .then(([last]) => setBlocked(last?.silence === 'blocked'))
+          .catch(() => undefined);
+        Recordings.getHelperStatus()
+          .then(setHelper)
+          .catch(() => undefined);
         Recordings.getAutoRecordContacts()
           .then(ids => setContactCount(ids.length))
           .catch(() => undefined);
       };
       read();
-      const sub = Recordings.onChanged(read);
-      return () => sub.remove();
+      const subs = [
+        Recordings.onChanged(read),
+        // Yardımcının kurulumundan dönünce durumu güncellenir.
+        AppState.addEventListener('change', state => {
+          if (state === 'active') {
+            read();
+          }
+        }),
+      ];
+      return () => subs.forEach(s => s.remove());
     }, []),
   );
 
@@ -68,7 +86,6 @@ export function RecordingSettings() {
 
   return (
     <>
-      <Text style={section}>{t('settings.recording')}</Text>
       <View style={card}>
         <Toggle
           title={t('settings.autoRecord')}
@@ -78,6 +95,9 @@ export function RecordingSettings() {
             toggle(on).catch(() => undefined);
           }}
         />
+        {autoRecord !== 'off' && blocked && helper !== 'ready' && (
+          <Text style={[styles.usage, { color: colors.callRed }]}>{t('settings.recordBlocked')}</Text>
+        )}
         {autoRecord !== 'off' && (
           <>
             <Choice title={t('settings.recordAll')} {...mode('all')} />
@@ -92,6 +112,13 @@ export function RecordingSettings() {
               count: contactCount,
             })}
             onPress={() => navigation.navigate('AutoRecordContacts')}
+          />
+        )}
+        {helper !== 'none' && (
+          <LinkRow
+            title={t('settings.recordHelper')}
+            detail={t(helper === 'ready' ? 'settings.recordHelperReady' : 'settings.recordHelperSetup')}
+            onPress={Recordings.openHelper}
           />
         )}
         <LinkRow

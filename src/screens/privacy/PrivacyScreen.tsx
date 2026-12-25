@@ -1,16 +1,21 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FEATURES } from '../../app/features';
 import { TKey, useI18n } from '../../i18n';
 import { useTheme } from '../../theme';
 
-const SECTIONS: [TKey, TKey][] = [
+const ALL: [TKey, TKey][] = [
   ['privacy.noCollectionTitle', 'privacy.noCollection'],
   ['privacy.accessTitle', 'privacy.access'],
   ['privacy.recordingsTitle', 'privacy.recordings'],
+  ['privacy.backupTitle', 'privacy.backup'],
   ['privacy.deleteTitle', 'privacy.delete'],
   ['privacy.responsibilityTitle', 'privacy.responsibility'],
   ['privacy.contactTitle', 'privacy.contact'],
 ];
+
+// Sorumluluk bölümü yalnızca arama kaydıyla ilgili.
+const SECTIONS = ALL.filter(([title]) => FEATURES.calls || title !== 'privacy.responsibilityTitle');
 
 /** Gizlilik politikası. Metin değişirse `npm run privacy` yayınlanan kopyaları günceller. */
 export function PrivacyScreen() {

@@ -8,6 +8,15 @@ export type CallNote = {
   date: number;
 };
 
+export type NoteWithPerson = {
+  id: number;
+  text: string;
+  date: number;
+  number: string;
+  /** Kayıtlı değilse boş. */
+  name: string;
+};
+
 export type CallbackReminder = {
   id: number;
   /** Hatırlatılacağı an (epoch ms). */
@@ -19,6 +28,8 @@ export interface Spec extends TurboModule {
   /** remindAt 0 ise hatırlatma kurulmaz. Hatırlatma kurulup bildirimler kapalıysa false döner. */
   save(number: string, note: string, remindAt: number): Promise<boolean>;
   listNotes(numbers: ReadonlyArray<string>): Promise<ReadonlyArray<CallNote>>;
+  /** Tüm notlar, yeniden eskiye. */
+  listAllNotes(): Promise<ReadonlyArray<NoteWithPerson>>;
   deleteNote(id: number): Promise<void>;
   listReminders(numbers: ReadonlyArray<string>): Promise<ReadonlyArray<CallbackReminder>>;
   cancelReminder(id: number): Promise<void>;

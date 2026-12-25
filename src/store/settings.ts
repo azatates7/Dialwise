@@ -7,12 +7,17 @@ export type AutoRecordMode = 'off' | 'all' | 'selected' | 'unknown';
 /** 'system': sistem dili Türkçe ise Türkçe, değilse İngilizce. */
 export type LanguageSetting = 'system' | 'tr' | 'en';
 
+/** 'system': telefonun teması. */
+export type ThemeSetting = 'system' | 'light' | 'dark';
+
 /** Hızlı arama: tuş (2–9) → numara. */
 export type SpeedDial = Record<string, { name: string; number: string }>;
 
 export type Settings = {
   /** Native tarafta AppLanguage.kt da okur. */
   language: LanguageSetting;
+  /** Native tarafta AppTheme.kt da okur. */
+  theme: ThemeSetting;
   /** Aramalarda kullanılacak SIM'in hesap id'si. null: çift SIM'de her aramada sorulur. */
   defaultSim: string | null;
   keypadTones: boolean;
@@ -25,6 +30,8 @@ export type Settings = {
   flipToSilence: boolean;
   /** Gelen aramada kişinin notu telefon kilitliyken de görünür. */
   noteOnLockScreen: boolean;
+  /** Numarasını gizleyen arayanlar reddedilir. HiddenCalls.kt okur. */
+  blockHidden: boolean;
   /** Karşı hat meşgulse yeniden arar. Redial.kt okur. */
   redial: boolean;
   redialCount: number;
@@ -37,15 +44,18 @@ export type Settings = {
   speedDial: SpeedDial;
   /** Mesajla reddetme metinleri. null: seçili dildeki hazır mesajlar. */
   rejectMessages: string[] | null;
+  /** Doğum günü olan kişiler için sabah bildirimi. Birthdays.kt okur. */
+  birthdayReminder: boolean;
+  /** Yeni kişilerin kaydedildiği hesap. null: telefonun varsayılan yeri. */
+  contactAccount: { type: string; name: string } | null;
   /** Reddedilip 30 dakika içinde yeniden görüşülmeyen aramaları hatırlatır. FollowUps.kt okur. */
   rejectedReminder: boolean;
-  /** Görüşme bitince not ve hatırlatma ekranı. FollowUps.kt okur. */
-  afterCallNote: boolean;
 };
 
 const KEY = 'settings';
 const DEFAULTS: Settings = {
   language: 'system',
+  theme: 'system',
   defaultSim: null,
   keypadTones: true,
   swipeActions: true,
@@ -53,6 +63,7 @@ const DEFAULTS: Settings = {
   frequentContacts: false,
   flipToSilence: false,
   noteOnLockScreen: false,
+  blockHidden: false,
   redial: false,
   redialCount: 3,
   redialInterval: 30,
@@ -60,8 +71,9 @@ const DEFAULTS: Settings = {
   deleteAfterDays: 0,
   speedDial: {},
   rejectMessages: null,
+  birthdayReminder: false,
+  contactAccount: null,
   rejectedReminder: true,
-  afterCallNote: true,
 };
 
 let cache: Settings | null = null;
@@ -85,6 +97,9 @@ export function updateSettings(change: Partial<Settings>): void {
 }
 
 export const appVersion = (): string => NativeAppSettings.getVersion();
+
+/** Parmakla yapılan bir hareketin yerine oturduğunu hissettiren çok kısa titreşim. */
+export const tick = (): void => NativeAppSettings.tick();
 
 export function useSettings(): Settings {
   return useSyncExternalStore(listener => {

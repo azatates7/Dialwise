@@ -24,13 +24,16 @@ export type CallInfo = {
   conference: boolean;
   /** İçinde olduğu birleştirilmiş görüşmenin id'si; yoksa boş. */
   parentId: string;
-};
-
-/** Az önce biten görüşme; arama sonu ekranı için. duration saniye. */
-export type CallSummary = {
-  number: string;
-  name: string;
-  duration: number;
+  /** Aramanın SIM yuvası (1, 2). Tek SIM'de veya bilinmiyorsa 0. */
+  simSlot: number;
+  /** SIM'in telefonda verilen adı; simSlot 0 ise boş. */
+  simLabel: string;
+  /** Birleştirilmiş görüşmedeki kişiyle özel konuşulabilir mi. */
+  canSplit: boolean;
+  /** Birleştirilmiş görüşmeden tek başına çıkarılabilir mi. */
+  canDrop: boolean;
+  /** Gönderilmek için onay bekleyen dahili numara; yoksa boş. */
+  postDial: string;
 };
 
 /** Meşgul çıkan numaranın yeniden aranması. */
@@ -59,6 +62,8 @@ export type PhoneAccount = {
 export interface Spec extends TurboModule {
   /** accountId null ise sistemin varsayılan SIM'i kullanılır. */
   placeCall(number: string, accountId: string | null): Promise<void>;
+  /** Operatörün sesli mesajını arar. Telefonda sesli mesaj numarası yoksa aramaz, false döner. */
+  callVoicemail(accountId: string | null): Promise<boolean>;
   answer(callId: string): void;
   /** Süren görüşmeyi bitirip çalan aramayı cevaplar. */
   endAndAnswer(callId: string): void;
@@ -70,6 +75,10 @@ export interface Spec extends TurboModule {
   addCall(): void;
   /** Süren görüşmeyi bekleyenle birleştirir. */
   merge(callId: string): void;
+  /** Kişiyi birleştirilmiş görüşmeden ayırır; diğerleri beklemeye alınır. */
+  split(callId: string): void;
+  /** Bekleyen dahili numarayı gönderir (send) veya vazgeçer. */
+  continuePostDial(callId: string, send: boolean): void;
   /** Görüşme ekranına döner. */
   showInCall(): void;
   hold(callId: string, on: boolean): void;
@@ -86,10 +95,6 @@ export interface Spec extends TurboModule {
   formatNumber(number: string): string;
   getActiveCalls(): ReadonlyArray<CallInfo>;
   getAudioState(): AudioState;
-  /** Arama sonu ekranında gösterilecek görüşme; yoksa null. */
-  getCallSummary(): CallSummary | null;
-  /** Arama sonu ekranını (InCallActivity) kapatır. */
-  closeCallSummary(): void;
   /** Bekleyen yeniden arama; yoksa null. */
   getRedial(): RedialInfo | null;
   redialNow(): void;
@@ -101,7 +106,6 @@ export interface Spec extends TurboModule {
   readonly onCallAdded: CodegenTypes.EventEmitter<CallInfo>;
   readonly onCallStateChanged: CodegenTypes.EventEmitter<CallInfo>;
   readonly onCallRemoved: CodegenTypes.EventEmitter<string>;
-  readonly onCallSummary: CodegenTypes.EventEmitter<CallSummary>;
   readonly onRedial: CodegenTypes.EventEmitter<RedialInfo>;
   readonly onAudioStateChanged: CodegenTypes.EventEmitter<AudioState>;
 }

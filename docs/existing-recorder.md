@@ -21,8 +21,9 @@ Kaynak: `github.com/azatates7/CallRecorder`, commit `75e6e48`. O depoda değişi
 | `CallRecorder.kt` | `recording/CallRecorder.kt` | Kaynak sırası, sessizlik kontrolü ve encoder aynı. Ayar seçenekleri ve ses yolu tespiti alınmadı, `isSilenced()` eklendi. |
 | `CallMonitorService.kt` | `recording/RecorderService.kt` | Yalnızca kayıt süresince çalışır; telefon durumu dinleyicisi yok. |
 | `RecordingRepository.kt` (JSON) | `recording/RecordingsDb.kt` | AGENTS.md Bölüm 7'deki SQLite şeması. Klasör `filesDir/recordings`, dosya adı biçimi aynı. |
-| `RecordingPlayer.kt`, paylaşım | `recording/RecordingPlayer.kt`, `modules/RecordingsModule.kt` | Oynatıcı aynı; arama başlayınca duraklar. Birden çok kayıt birlikte paylaşılabilir. |
-| `KeepAliveAccessibilityService`, `BootReceiver` | — | Taşınmayacak. |
+| `RecordingPlayer.kt` | `recording/RecordingPlayer.kt`, `modules/RecordingsModule.kt` | Oynatıcı aynı; arama başlayınca duraklar. Paylaşım bilerek yok: kayıtlar telefondan çıkmaz. |
+| `KeepAliveAccessibilityService` | `android/recorder-helper` | Rehberim'de değil, ayrı yardımcı uygulamada ([recorder-helper.md](recorder-helper.md)). |
+| `BootReceiver` | — | Taşınmayacak. |
 
 ## Kritik kısıt: arama sırasında mikrofon
 
@@ -38,6 +39,8 @@ Beklenen sonuç: çoğu cihazda dosya doğru süreyle oluşur ama **sessizdir**.
 Dialwise bu yüzden kayıt boyunca `AudioRecordingConfiguration.isClientSilenced` değerini izler. Kayıt baştan sona susturulmuşsa görüşme bitince bildirimle söyler.
 
 ## Cihaz sonuçları
+
+24 Aralık 2026: Aynı telefonda uyarı "Android bu arama sırasında kayıt için mikrofonu kapattı" (`isClientSilenced`). Sistem kısıtı kesinleşti; ses kaynağını veya Bluetooth'u değiştirmek çözmez. Uyarı artık yalnızca ilk seferde gösterilir.
 
 23 Aralık 2026: Kullanıcının telefonunda (Android sürümü bilinmiyor) kayıt oluştu ama **ses yok**; Bluetooth açıktı. Kayıtlar listesi artık nedeni yazıyor: "Android mikrofonu kapattı" kesin sistem kısıtıdır, "hiç ses gelmedi" ise ses yoluyla ilgilidir. Bluetooth bağlıyken telefonun kendi mikrofonu tercih edilir.
 

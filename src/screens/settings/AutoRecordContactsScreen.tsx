@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '../../components/Avatar';
+import { CardItem } from '../../components/CardItem';
 import { Icon } from '../../components/Icon';
 import { Notice } from '../../components/Notice';
 import { SearchField } from '../../components/SearchField';
@@ -68,21 +69,24 @@ export function AutoRecordContactsScreen() {
         data={rows}
         extraData={selected}
         keyExtractor={item => String(item.id)}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const checked = selected.has(item.id);
           return (
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityLabel={item.name}
-              accessibilityState={{ checked }}
-              onPress={() => toggle(item.id)}
-              style={[styles.row, { backgroundColor: colors.surface }]}>
-              <Avatar name={item.name} photo={item.photo} size={40} />
-              <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-                {item.name}
-              </Text>
-              {checked && <Icon name="ic_check" color={colors.accent} size={24} />}
-            </Pressable>
+            <CardItem first={index === 0} last={index === rows.length - 1}>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityLabel={item.name}
+                accessibilityState={{ checked }}
+                onPress={() => toggle(item.id)}
+                style={styles.row}
+              >
+                <Avatar name={item.name} photo={item.photo} size={44} />
+                <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                {checked && <Icon name="ic_check" color={colors.accent} size={24} />}
+              </Pressable>
+            </CardItem>
           );
         }}
         ListEmptyComponent={empty}
@@ -95,7 +99,7 @@ export function AutoRecordContactsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingTop: 4 },
-  list: { flexGrow: 1, paddingTop: 8, paddingBottom: 24 },
-  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20 },
+  list: { flexGrow: 1, paddingTop: 12, paddingBottom: 24 },
+  row: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },
   name: { flex: 1, fontSize: 17 },
 });

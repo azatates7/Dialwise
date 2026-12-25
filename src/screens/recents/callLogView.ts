@@ -26,6 +26,38 @@ export function groupByDay<T extends Pick<CallLogEntry, 'date'>>(
   return sections;
 }
 
+/** Aynı kişiyle art arda yapılan aramalar tek satırdır. id: en yeni aramanın id'si. */
+export type CallGroup = { id: number; calls: CallLogEntry[] };
+
+/** Ülke kodu farkları için numaralar son 10 haneyle karşılaştırılır. */
+export const tail = (number: string) => number.replace(/\D/g, '').slice(-10);
+
+/** Yeniden eskiye sıralı aramalarda art arda gelen aynı numaraları birleştirir. Gizli numaralar aynı kişi olmayabilir, ayrı kalır. */
+export function groupCalls(entries: readonly CallLogEntry[]): CallGroup[] {
+  const groups: CallGroup[] = [];
+  for (const entry of entries) {
+    const group = groups[groups.length - 1];
+    const previous = group?.calls[0];
+    if (previous && entry.number && previous.name === entry.name && tail(previous.number) === tail(entry.number)) {
+      group.calls.push(entry);
+    } else {
+      groups.push({ id: entry.id, calls: [entry] });
+    }
+  }
+  return groups;
+}
+
+/** Son aranan farklı numaralar, yeniden eskiye. */
+export function latestPeople(entries: readonly CallLogEntry[], limit: number): CallLogEntry[] {
+  const seen = new Set<string>();
+  return entries
+    .filter(({ number }) => {
+      const key = tail(number) || number;
+      return key !== '' && !seen.has(key) && seen.add(key);
+    })
+    .slice(0, limit);
+}
+
 const TYPES: Record<string, { icon: IconName; label: TKey }> = {
   incoming: { icon: 'ic_call_received', label: 'call.type.incoming' },
   outgoing: { icon: 'ic_call_made', label: 'call.type.outgoing' },
@@ -36,6 +68,11 @@ const TYPES: Record<string, { icon: IconName; label: TKey }> = {
 
 export function typeInfo(type: string): { icon: IconName; label: TKey } {
   return TYPES[type] ?? { icon: 'ic_call', label: 'call.type.other' };
+}
+
+/** Karşı tarafla konuşulmamış arama: hatırlatma yalnızca bunlar için kurulur. */
+export function isUnanswered({ number, type, duration }: Pick<CallLogEntry, 'number' | 'type' | 'duration'>): boolean {
+  return number !== '' && (type === 'missed' || type === 'rejected' || (type === 'outgoing' && duration === 0));
 }
 
 /** Yüklenmiş arama veya kayıtlarda isim veya numara arar; büyük/küçük harf ve Türkçe karakter farkı gözetilmez. */

@@ -10,6 +10,7 @@ import android.telephony.PhoneNumberUtils
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.azatates.dialwise.contacts.ContactLookup
+import com.azatates.dialwise.modules.AppSettingsModule
 import com.azatates.dialwise.telecom.AudioInfo
 import com.azatates.dialwise.telecom.CallInfo
 import com.azatates.dialwise.telecom.CallManager
@@ -39,6 +40,7 @@ object RecordingController : CallManager.Listener {
     private class Saved(val rowId: Long, val number: String, val startedAt: Long)
 
     const val TAG = "Recording"
+    private const val KEY_SILENCE = "last_recording_silence"
     private const val MIN_DURATION_MS = 1_000L
     private const val MATCH_DELAY_MS = 2_000L
     private const val MATCH_RETRIES = 3
@@ -198,7 +200,7 @@ object RecordingController : CallManager.Listener {
     }
 
     /** result null ise kullanılabilir bir dosya oluşmadı. silence: ses yoksa nedeni. */
-    internal fun onFinished(result: CallRecorder.Result?, silence: String) = guard {
+    internal fun onFinished(result: AudioRecorder.Result?, silence: String) = guard {
         val finished = session
         session = null
         recordingCallId = null
@@ -209,9 +211,18 @@ object RecordingController : CallManager.Listener {
             result.file.delete()
             return@guard
         }
-        if (silence != Silence.NONE) RecordingNotifications.showSilenced(context, silence)
+        notifySilence(context, silence)
         val endedAt = System.currentTimeMillis()
         io.execute { guard { save(context, finished, result, endedAt, silence) } }
+    }
+
+    /** Aynı sorun her aramada yinelendiği için bir kez bildirilir; sesli bir kayıttan sonra yeniden bildirilebilir. */
+    private fun notifySilence(context: Context, silence: String) {
+        val prefs = AppSettingsModule.prefs(context)
+        val previous = prefs.getString(KEY_SILENCE, Silence.NONE)
+        if (silence == previous) return
+        prefs.edit().putString(KEY_SILENCE, silence).apply()
+        if (silence != Silence.NONE) RecordingNotifications.showSilenced(context, silence)
     }
 
     // ---- Veritabanı ve arama geçmişi (io) ----
@@ -230,7 +241,7 @@ object RecordingController : CallManager.Listener {
         if (deleted > 0) notifyChanged()
     }
 
-    private fun save(context: Context, session: Session, result: CallRecorder.Result, endedAt: Long, silence: String) {
+    private fun save(context: Context, session: Session, result: AudioRecorder.Result, endedAt: Long, silence: String) {
         val rowId = RecordingsDb.get(context).insert(
             NewRecording(
                 filePath = result.file.absolutePath,

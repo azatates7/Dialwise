@@ -13,7 +13,8 @@ export function ActionButton({ icon, label, color, onPress }: Props) {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+    >
       <Icon name={icon} color={color} size={24} />
       <Text style={[styles.label, { color: colors.textPrimary }]}>{label}</Text>
     </Pressable>

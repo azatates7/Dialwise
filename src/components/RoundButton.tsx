@@ -6,14 +6,13 @@ import { Icon, IconName } from './Icon';
 type RoundButtonProps = {
   icon: IconName;
   color: string;
-  iconColor?: string;
   label: string;
   disabled?: boolean;
   onPress: () => void;
 };
 
-/** Görüşme ekranının büyük yuvarlak düğmesi: cevapla, reddet, kapat. */
-export function RoundButton({ icon, color, iconColor, label, disabled, onPress }: RoundButtonProps) {
+/** Görüşme ekranının büyük yuvarlak düğmesi. */
+export function RoundButton({ icon, color, label, disabled, onPress }: RoundButtonProps) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -28,7 +27,7 @@ export function RoundButton({ icon, color, iconColor, label, disabled, onPress }
         disabled && styles.disabled,
       ]}
     >
-      <Icon name={icon} color={iconColor ?? colors.onAccent} size={34} />
+      <Icon name={icon} color={colors.onAccent} size={34} />
     </Pressable>
   );
 }

@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <!-- Görüşmede kulağa yaklaşınca ekranı kapatmak için. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -17,9 +18,14 @@
     <!-- Yeniden başlatınca bekleyen geri arama hatırlatmaları yeniden kurulur. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Android 11+: sistemin engelleme listesi görünür olsun. -->
+    <!-- Android 11+: sistemin engelleme listesi ve kayıt yardımcısı görünür olsun. -->
     <queries>
+        <package android:name="com.azatates.dialwise.recorder" />
         <provider android:authorities="com.android.blockednumber" />
+        <!-- Hangi hesaplara kişi yazılabildiği ve kişinin WhatsApp gibi uygulamalardaki karşılığı -->
+        <intent>
+            <action android:name="android.content.SyncAdapter" />
+        </intent>
     </queries>
 
     <application
@@ -55,6 +61,62 @@
         </intent-filter>
       </activity>
 
+      <!-- Diğer uygulamaların kişi istekleri -->
+      <activity
+        android:name=".contacts.ContactIntentActivity"
+        android:exported="true"
+        android:excludeFromRecents="true"
+        android:taskAffinity=""
+        android:theme="@android:style/Theme.Translucent.NoTitleBar">
+        <intent-filter>
+            <action android:name="android.intent.action.INSERT" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="vnd.android.cursor.dir/contact" />
+            <data android:mimeType="vnd.android.cursor.dir/raw_contact" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.INSERT_OR_EDIT" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="vnd.android.cursor.item/contact" />
+            <data android:mimeType="vnd.android.cursor.item/raw_contact" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <action android:name="android.intent.action.EDIT" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="vnd.android.cursor.item/contact" />
+            <data android:mimeType="vnd.android.cursor.item/raw_contact" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="text/x-vcard" />
+            <data android:mimeType="text/vcard" />
+            <data android:mimeType="text/directory" />
+        </intent-filter>
+      </activity>
+
+      <activity
+        android:name=".contacts.PickContactActivity"
+        android:exported="true"
+        android:theme="@style/AppTheme"
+        android:windowSoftInputMode="adjustResize"
+        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
+        <intent-filter>
+            <action android:name="android.intent.action.PICK" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="vnd.android.cursor.dir/contact" />
+            <data android:mimeType="vnd.android.cursor.dir/phone_v2" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="vnd.android.cursor.item/contact" />
+            <data android:mimeType="vnd.android.cursor.item/phone_v2" />
+        </intent-filter>
+      </activity>
+
       <activity
         android:name=".telecom.InCallActivity"
         android:exported="false"
@@ -69,6 +131,16 @@
     <receiver
         android:name=".telecom.CallActionReceiver"
         android:exported="false" />
+
+    <!-- Cevapsız arama; yayını yalnızca sistem yapabilir. -->
+    <receiver
+        android:name=".telecom.MissedCallReceiver"
+        android:permission="android.permission.MODIFY_PHONE_STATE"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
+        </intent-filter>
+    </receiver>
 
     <receiver
         android:name=".followup.FollowUpReceiver"

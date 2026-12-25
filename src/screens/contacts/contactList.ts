@@ -2,17 +2,16 @@
 import { alphabet, foldTurkish, indexLetter, Lang } from '../../i18n/format';
 import type { CallLogEntry } from '../../native/CallLog';
 import type { Contact, ContactPhone } from '../../native/Contacts';
+import { tail } from '../recents/callLogView';
 
 export type ContactListRow =
   | { type: 'header'; key: string; title: string }
   | { type: 'frequent'; key: string; items: readonly FrequentContact[] }
+  | { type: 'favorites'; key: string; items: readonly Contact[] }
   | { type: 'contact'; key: string; contact: Contact };
 
 /** number: kişinin en çok görüşülen numarası. */
 export type FrequentContact = { contact: Contact; number: string };
-
-/** Ülke kodu farkları için numaralar son 10 haneyle karşılaştırılır. */
-const tail = (number: string) => number.replace(/\D/g, '').slice(-10);
 
 /** En çok görüşülen kişiler. Bağlanmayan aramalar sayılmaz; eşitlikte son görüşülen öne geçer. */
 export function frequentContacts(
@@ -61,7 +60,7 @@ export function buildRows(
   const starred = contacts.filter(c => c.starred);
   if (starred.length > 0) {
     rows.push({ type: 'header', key: 'favorites', title: favoritesTitle });
-    starred.forEach(contact => rows.push({ type: 'contact', key: `fav-${contact.id}`, contact }));
+    rows.push({ type: 'favorites', key: 'favorite-people', items: starred });
   }
 
   const groups = new Map<string, Contact[]>();
@@ -84,6 +83,22 @@ export function buildRows(
     }
   }
   return { rows, letterRows };
+}
+
+/**
+ * Kenardaki indeksin hücreleri: her üç harften biri yazılır, aradakiler tek noktadır.
+ * Hücreler harf sayısıyla orantılı yükseklikte çizilir; dokunulan yer yine her harfe karşılık gelir.
+ */
+export function indexCells(letters: readonly string[]): string[][] {
+  const cells: string[][] = [];
+  const last = letters.length - 1;
+  for (let i = 0; i < last; i += 3) {
+    cells.push([letters[i]]);
+    if (i + 1 < last) {
+      cells.push(letters.slice(i + 1, Math.min(i + 3, last)));
+    }
+  }
+  return [...cells, letters.slice(last)];
 }
 
 /** Harfin satırı. O harfte kişi yoksa sonraki, o da yoksa önceki dolu harf. */

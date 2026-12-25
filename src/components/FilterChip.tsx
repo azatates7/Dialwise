@@ -10,7 +10,8 @@ export function FilterChip({ label, selected, onPress }: { label: string; select
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? colors.accent : colors.surfaceVariant }]}>
+      style={[styles.chip, { backgroundColor: selected ? colors.accent : colors.surfaceVariant }]}
+    >
       <Text style={[styles.chipText, { color: selected ? colors.onAccent : colors.textPrimary }]}>{label}</Text>
     </Pressable>
   );

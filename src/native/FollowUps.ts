@@ -1,7 +1,7 @@
 import NativeFollowUps from '../specs/NativeFollowUps';
-import type { CallbackReminder, CallNote } from '../specs/NativeFollowUps';
+import type { CallbackReminder, CallNote, NoteWithPerson } from '../specs/NativeFollowUps';
 
-export type { CallbackReminder, CallNote };
+export type { CallbackReminder, CallNote, NoteWithPerson };
 
 const listeners = new Set<() => void>();
 const changed = <T>(value: T): T => {
@@ -14,6 +14,7 @@ export const FollowUps = {
   save: (number: string, note: string, remindAt: number | null) =>
     NativeFollowUps.save(number, note, remindAt ?? 0).then(changed),
   listNotes: async (numbers: string[]): Promise<CallNote[]> => [...(await NativeFollowUps.listNotes(numbers))],
+  listAllNotes: async (): Promise<NoteWithPerson[]> => [...(await NativeFollowUps.listAllNotes())],
   deleteNote: (id: number) => NativeFollowUps.deleteNote(id).then(changed),
   listReminders: async (numbers: string[]): Promise<CallbackReminder[]> => [
     ...(await NativeFollowUps.listReminders(numbers)),

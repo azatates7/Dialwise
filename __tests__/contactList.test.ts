@@ -1,11 +1,24 @@
 import { alphabet } from '../src/i18n/format';
 import type { Contact } from '../src/native/Contacts';
-import { buildRows, frequentContacts, letterAt, rowForLetter, searchContacts } from '../src/screens/contacts/contactList';
+import {
+  buildRows,
+  frequentContacts,
+  indexCells,
+  letterAt,
+  rowForLetter,
+  searchContacts,
+} from '../src/screens/contacts/contactList';
 
 const contact = (id: number, name: string, starred = false): Contact => ({ id, name, starred, photo: '' });
 const titles = (rows: ReturnType<typeof buildRows>['rows']) =>
   rows.map(r =>
-    r.type === 'header' ? `# ${r.title}` : r.type === 'frequent' ? r.items.map(i => i.contact.name) : r.contact.name,
+    r.type === 'header'
+      ? `# ${r.title}`
+      : r.type === 'frequent'
+      ? r.items.map(i => i.contact.name)
+      : r.type === 'favorites'
+      ? r.items.map(c => c.name)
+      : r.contact.name,
   );
 
 describe('buildRows', () => {
@@ -19,13 +32,31 @@ describe('buildRows', () => {
 
   it('TR: favoriler, Türkçe harf grupları, semboller en sonda', () => {
     expect(titles(buildRows(contacts, 'tr', 'Favoriler').rows)).toEqual([
-      '# Favoriler', 'Çağla', '# C', 'Cem', '# Ç', 'Çağla', '# I', 'Ilgaz', '# İ', 'İlker', '# #', '112 Servis',
+      '# Favoriler',
+      ['Çağla'],
+      '# C',
+      'Cem',
+      '# Ç',
+      'Çağla',
+      '# I',
+      'Ilgaz',
+      '# İ',
+      'İlker',
+      '# #',
+      '112 Servis',
     ]);
   });
 
   it('EN: Ç, C ile; İ, I ile aynı grupta', () => {
     expect(titles(buildRows(contacts.slice(1), 'en', 'Favorites').rows)).toEqual([
-      '# Favorites', 'Çağla', '# C', 'Cem', 'Çağla', '# I', 'Ilgaz', 'İlker',
+      '# Favorites',
+      ['Çağla'],
+      '# C',
+      'Cem',
+      'Çağla',
+      '# I',
+      'Ilgaz',
+      'İlker',
     ]);
   });
 
@@ -110,4 +141,14 @@ describe('letterAt', () => {
     expect(letterAt(letterRows, offsets, 0)).toBeNull();
     expect(letterAt(new Map(), [], 50)).toBeNull();
   });
+});
+
+it('harf dizini her harfi bir kez kapsar, sembol en sonda tek başınadır', () => {
+  for (const lang of ['tr', 'en'] as const) {
+    const letters = [...alphabet(lang), '#'];
+    const cells = indexCells(letters);
+    expect(cells.flat()).toEqual(letters);
+    expect(cells[cells.length - 1]).toEqual(['#']);
+    expect(cells.length).toBeLessThan(letters.length);
+  }
 });

@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Dialwise</string>
     <string name="channel_incoming_calls">Incoming calls</string>
+    <string name="channel_incoming_quiet">Incoming call (call screen open)</string>
     <string name="channel_ongoing_calls">Ongoing calls</string>
     <string name="unknown_caller">Unknown</string>
     <string name="channel_recording">Call recording</string>
@@ -22,4 +23,16 @@
     <string name="follow_up_message">Message</string>
     <string name="recording_empty_text">The microphone was on, but no sound reached the recording.</string>
     <string name="conference_call">Conference call</string>
+    <string name="channel_birthdays">Birthdays</string>
+    <string name="birthday_title">%1$s\'s birthday</string>
+    <string name="birthday_text">Tap to call or send a message.</string>
+    <string name="channel_missed_calls">Missed calls</string>
+    <string name="hidden_number">Private number</string>
+    <string name="missed_remind">Remind me</string>
+    <string name="missed_reminder_set">You\'ll be reminded in 1 hour</string>
+    <string name="voicemail">Voicemail</string>
+    <plurals name="missed_calls">
+        <item quantity="one">Missed call</item>
+        <item quantity="other">%d missed calls</item>
+    </plurals>
 </resources>

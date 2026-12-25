@@ -10,6 +10,7 @@ export async function requestCallPermissions(): Promise<boolean> {
     PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
     PermissionsAndroid.PERMISSIONS.READ_CALL_LOG,
     PermissionsAndroid.PERMISSIONS.READ_CONTACTS,
+    PermissionsAndroid.PERMISSIONS.WRITE_CONTACTS,
   ];
   if (Platform.OS === 'android' && Platform.Version >= 33) {
     permissions.push(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
@@ -47,6 +48,16 @@ export function requestCallLogEditPermission(): Promise<void> {
 
 export function requestContactsPermission(): Promise<void> {
   return requestOrOpenSettings([PermissionsAndroid.PERMISSIONS.READ_CONTACTS]);
+}
+
+/** Rehberi değiştirmek için. İlk açılışta diğer izinlerle istenir; o zaman verilmediyse burada sorulur. Okuma izniyle aynı grupta olduğu için sistem genellikle sormadan verir. */
+export async function requestContactsEditPermission(): Promise<boolean> {
+  const { WRITE_CONTACTS } = PermissionsAndroid.PERMISSIONS;
+  if (await PermissionsAndroid.check(WRITE_CONTACTS)) {
+    return true;
+  }
+  await requestOrOpenSettings([WRITE_CONTACTS]);
+  return PermissionsAndroid.check(WRITE_CONTACTS);
 }
 
 export function hasMicrophonePermission(): Promise<boolean> {

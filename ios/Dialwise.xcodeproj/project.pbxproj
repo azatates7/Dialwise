@@ -12,6 +12,17 @@
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		67113896964C7E8B47AB4842 /* ContactBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 217D2F3E2A187C1B7DD608AC /* ContactBook.swift */; };
+		5BF53E495A5504D16A9C8035 /* ContactEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FEA7824726A1A303F6464F7 /* ContactEditor.swift */; };
+		DD14136E384274C322F095F3 /* ContactLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4395F029C6B14D01A1D7886A /* ContactLabels.swift */; };
+		E330362CA44CCED321609442 /* Device.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6BEE3543176AE6822EA980B /* Device.swift */; };
+		F59815987658222CF64DC49C /* FollowUps.swift in Sources */ = {isa = PBXBuildFile; fileRef = C344E6AB824F16FE249A997A /* FollowUps.swift */; };
+		13807C5D8325CE35D100F793 /* Modules.mm in Sources */ = {isa = PBXBuildFile; fileRef = A02BFF4AF2F09B6921949C20 /* Modules.mm */; };
+		262C888182741ADDBCDA16A5 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = B32443C80105CA7510362FD6 /* Notifications.swift */; };
+		83E7CE8EEC23FAD9D372F497 /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D566745994B6A7EE1C20145 /* Screens.swift */; };
+		4E711C3D5E488E06B0D5EECA /* Support.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D4DE9D94E545C89BC40F1FB /* Support.swift */; };
+		C00C06F0DDBA5FFAF07DF9E3 /* Transfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4DE8EF7AD45A2108C228420 /* Transfer.swift */; };
+		29FD625046E6E43CDA173F02 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 91F0D921E0B43FF290F99EC1 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +37,20 @@
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = Dialwise/SceneDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Dialwise/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		217D2F3E2A187C1B7DD608AC /* ContactBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactBook.swift; sourceTree = "<group>"; };
+		6FEA7824726A1A303F6464F7 /* ContactEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactEditor.swift; sourceTree = "<group>"; };
+		4395F029C6B14D01A1D7886A /* ContactLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactLabels.swift; sourceTree = "<group>"; };
+		5EBEC72F442836E98095DB2A /* DWServices.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DWServices.h; sourceTree = "<group>"; };
+		C6BEE3543176AE6822EA980B /* Device.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Device.swift; sourceTree = "<group>"; };
+		6612D79658BFB3455E33FD13 /* Dialwise-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Dialwise-Bridging-Header.h"; sourceTree = "<group>"; };
+		C344E6AB824F16FE249A997A /* FollowUps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FollowUps.swift; sourceTree = "<group>"; };
+		A02BFF4AF2F09B6921949C20 /* Modules.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Modules.mm; sourceTree = "<group>"; };
+		B32443C80105CA7510362FD6 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
+		2D566745994B6A7EE1C20145 /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
+		7D4DE9D94E545C89BC40F1FB /* Support.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support.swift; sourceTree = "<group>"; };
+		F4DE8EF7AD45A2108C228420 /* Transfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transfer.swift; sourceTree = "<group>"; };
+		DEFF59E708E7900F56F487BA /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Dialwise/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B27566FFE8B9096110D7EA9F /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = Dialwise/tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -49,6 +74,8 @@
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
+				91F0D921E0B43FF290F99EC1 /* InfoPlist.strings */,
+				0E9CCEA114DDEB973DF217AB /* Native */,
 			);
 			name = Dialwise;
 			sourceTree = "<group>";
@@ -100,6 +127,26 @@
 			path = Pods;
 			sourceTree = "<group>";
 		};
+		0E9CCEA114DDEB973DF217AB /* Native */ = {
+			isa = PBXGroup;
+			children = (
+				217D2F3E2A187C1B7DD608AC /* ContactBook.swift */,
+				6FEA7824726A1A303F6464F7 /* ContactEditor.swift */,
+				4395F029C6B14D01A1D7886A /* ContactLabels.swift */,
+				5EBEC72F442836E98095DB2A /* DWServices.h */,
+				C6BEE3543176AE6822EA980B /* Device.swift */,
+				6612D79658BFB3455E33FD13 /* Dialwise-Bridging-Header.h */,
+				C344E6AB824F16FE249A997A /* FollowUps.swift */,
+				A02BFF4AF2F09B6921949C20 /* Modules.mm */,
+				B32443C80105CA7510362FD6 /* Notifications.swift */,
+				2D566745994B6A7EE1C20145 /* Screens.swift */,
+				7D4DE9D94E545C89BC40F1FB /* Support.swift */,
+				F4DE8EF7AD45A2108C228420 /* Transfer.swift */,
+			);
+			name = Native;
+			path = Dialwise/Native;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -144,6 +191,7 @@
 			knownRegions = (
 				en,
 				Base,
+				tr,
 			);
 			mainGroup = 83CBB9F61A601CBA00E9B192;
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
@@ -162,6 +210,7 @@
 			files = (
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
+				29FD625046E6E43CDA173F02 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -249,10 +298,32 @@
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */,
+				67113896964C7E8B47AB4842 /* ContactBook.swift in Sources */,
+				5BF53E495A5504D16A9C8035 /* ContactEditor.swift in Sources */,
+				DD14136E384274C322F095F3 /* ContactLabels.swift in Sources */,
+				E330362CA44CCED321609442 /* Device.swift in Sources */,
+				F59815987658222CF64DC49C /* FollowUps.swift in Sources */,
+				13807C5D8325CE35D100F793 /* Modules.mm in Sources */,
+				262C888182741ADDBCDA16A5 /* Notifications.swift in Sources */,
+				83E7CE8EEC23FAD9D372F497 /* Screens.swift in Sources */,
+				4E711C3D5E488E06B0D5EECA /* Support.swift in Sources */,
+				C00C06F0DDBA5FFAF07DF9E3 /* Transfer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		91F0D921E0B43FF290F99EC1 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				DEFF59E708E7900F56F487BA /* en */,
+				B27566FFE8B9096110D7EA9F /* tr */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
@@ -261,7 +332,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Dialwise/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
@@ -269,7 +340,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 4.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -279,8 +350,9 @@
 				PRODUCT_NAME = Dialwise;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_OBJC_BRIDGING_HEADER = "Dialwise/Native/Dialwise-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Debug;
@@ -291,14 +363,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 4;
 				INFOPLIST_FILE = Dialwise/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 4.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -307,8 +379,9 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "com.azatates.dialwise";
 				PRODUCT_NAME = Dialwise;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OBJC_BRIDGING_HEADER = "Dialwise/Native/Dialwise-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;

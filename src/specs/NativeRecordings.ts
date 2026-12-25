@@ -35,8 +35,6 @@ export interface Spec extends TurboModule {
   list(query: RecordingQuery): Promise<ReadonlyArray<Recording>>;
   /** Ses dosyalarını ve kayıt bilgilerini kalıcı olarak siler. Silinemeyen varsa hata verir. */
   remove(ids: ReadonlyArray<number>): Promise<void>;
-  /** Sistemin paylaşma ekranını açar. */
-  share(ids: ReadonlyArray<number>): Promise<void>;
   getStorageUsage(): Promise<StorageUsage>;
   /** "Eski kayıtları sil" ayarını hemen uygular. */
   cleanUp(): void;
@@ -45,6 +43,8 @@ export interface Spec extends TurboModule {
   play(id: number): Promise<void>;
   pause(): void;
   seekTo(positionMs: number): void;
+  /** Oynatma hızı; 1 normal. Sonraki kayıtlarda da geçerlidir. */
+  setSpeed(speed: number): void;
   /** Yalnızca bu kayıt çalıyorsa durdurur. */
   stopPlayback(id: number): void;
 
@@ -53,6 +53,10 @@ export interface Spec extends TurboModule {
   setAutoRecordContact(contactId: number, selected: boolean): Promise<void>;
   /** Kayıt bildiriminin sistem ayarını açar. */
   openNotificationSettings(): void;
+
+  /** Ayrı kurulan kayıt yardımcısı: 'none' kurulu değil | 'setup' izinleri eksik | 'ready' */
+  getHelperStatus(): Promise<string>;
+  openHelper(): void;
 
   /** Kayıt listesi değişti: eklendi, silindi veya arama geçmişiyle eşleşti. */
   readonly onRecordingsChanged: CodegenTypes.EventEmitter<void>;

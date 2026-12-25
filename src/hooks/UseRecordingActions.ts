@@ -3,16 +3,9 @@ import { Alert } from 'react-native';
 import { useI18n } from '../i18n';
 import { Recordings } from '../native/Recordings';
 
-/** Kayıt paylaşma ve onay isteyerek silme. */
+/** Onay isteyerek kayıt silme. Kayıtlar telefondan çıkmasın diye paylaşma yoktur. */
 export function useRecordingActions() {
   const { t } = useI18n();
-
-  const share = useCallback(
-    (ids: readonly number[]) => {
-      Recordings.share(ids).catch(() => Alert.alert(t('records.shareFailed')));
-    },
-    [t],
-  );
 
   const remove = useCallback(
     (ids: readonly number[], onDeleted?: () => void) => {
@@ -33,5 +26,5 @@ export function useRecordingActions() {
     [t],
   );
 
-  return { share, remove };
+  return { remove };
 }

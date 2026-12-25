@@ -20,7 +20,8 @@ import kotlin.random.Random
 class RecorderService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private var recorder: CallRecorder? = null
+    private var recorder: AudioRecorder? = null
+    private var helper: RecordingHelper.Connection? = null
 
     /** Sistem en az bir kontrolde mikrofonu açık bıraktı mı; hiç kontrol edilemediyse null. */
     private var heard: Boolean? = null
@@ -38,7 +39,8 @@ class RecorderService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (recorder != null) return START_NOT_STICKY
+        // helper varsa yardımcıya bağlanılıyor; kayıt birazdan başlayacak.
+        if (recorder != null || helper != null) return START_NOT_STICKY
         if (RecordingController.session == null) {
             stopSelf()
             return START_NOT_STICKY
@@ -53,14 +55,18 @@ class RecorderService : Service() {
             RecordingController.onServiceRefused(e, intent?.getBooleanExtra(EXTRA_LAST_ATTEMPT, false) ?: false)
             return START_NOT_STICKY
         }
-        val engine = CallRecorder(this)
-        val started = try {
-            engine.start(newFile())
-        } catch (e: Exception) {
-            Log.e(RecordingController.TAG, "Recorder failed to start", e)
-            false
+        if (RecordingHelper.isInstalled(this)) {
+            helper = RecordingHelper.connect(this) { remote -> begin(remote?.let(::HelperRecorder)) }
+        } else {
+            begin(null)
         }
-        if (started) {
+        return START_NOT_STICKY
+    }
+
+    /** Yardımcı kurulu ve hazırsa o kaydeder; değilse uygulama kendisi dener. */
+    private fun begin(assistant: AudioRecorder?) {
+        val engine = assistant?.takeIf(::tryStart) ?: CallRecorder(this).takeIf(::tryStart)
+        if (engine != null) {
             recorder = engine
             handler.postDelayed(silenceProbe, PROBE_INTERVAL_MS)
             RecordingController.onStarted()
@@ -68,7 +74,13 @@ class RecorderService : Service() {
             close()
             RecordingController.onFailed()
         }
-        return START_NOT_STICKY
+    }
+
+    private fun tryStart(engine: AudioRecorder): Boolean = try {
+        engine.start(newFile())
+    } catch (e: Exception) {
+        Log.e(RecordingController.TAG, "Recorder failed to start", e)
+        false
     }
 
     /** Kaydı bitirir ve servisi kapatır. */
@@ -89,11 +101,12 @@ class RecorderService : Service() {
 
     override fun onDestroy() {
         if (recorder != null) finish()
+        helper?.close()
         if (instance === this) instance = null
         super.onDestroy()
     }
 
-    private fun silenceOf(engine: CallRecorder): String {
+    private fun silenceOf(engine: AudioRecorder): String {
         probe(engine)
         return when {
             engine.hasSound() -> Silence.NONE
@@ -102,12 +115,14 @@ class RecorderService : Service() {
         }
     }
 
-    private fun probe(engine: CallRecorder) {
+    private fun probe(engine: AudioRecorder) {
         val silenced = engine.isSilenced() ?: return
         heard = heard == true || !silenced
     }
 
     private fun close() {
+        helper?.close()
+        helper = null
         instance = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()

@@ -1,12 +1,13 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { AppState, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, ToastAndroid, View } from 'react-native';
 import { InCallRoot } from '../src/app/InCallRoot';
 import type { CallInfo } from '../src/native/CallControl';
-import { fallbackRoute, formatTimer, pickCalls, statusKey } from '../src/screens/incall/callState';
-import { reminderOptions } from '../src/screens/incall/reminderTimes';
+import { fallbackRoute, formatTimer, pickCalls, simName, statusKey } from '../src/screens/incall/callState';
+import { reminderOptions } from '../src/screens/recents/reminderTimes';
 import { updateSettings } from '../src/store/settings';
 import NativeCallControl from '../src/specs/NativeCallControl';
+import NativeContacts from '../src/specs/NativeContacts';
 import NativeFollowUps from '../src/specs/NativeFollowUps';
 import { lightColors } from '../src/theme/colors';
 
@@ -25,6 +26,11 @@ const call = (over: Partial<CallInfo> = {}): CallInfo => ({
   canMerge: false,
   conference: false,
   parentId: '',
+  simSlot: 0,
+  simLabel: '',
+  canSplit: false,
+  canDrop: false,
+  postDial: '',
   ...over,
 });
 
@@ -138,13 +144,22 @@ describe('InCall ekranı', () => {
     tree.root.find(n => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function');
   const press = (label: string) => act(async () => button(label).props.onPress());
 
-  /** Kapatma düğmesini yolun verilen oranı kadar kaydırıp bırakır. */
-  const slide = async (ratio: number) => {
-    const track = tree.root.find(n => typeof n.type === 'string' && n.props.accessibilityLabel === 'End call');
-    await act(async () => track.props.onLayout({ nativeEvent: { layout: { width: 372 } } }));
-    const knob = tree.root.find(n => typeof n.type === 'string' && n.props.testID === 'slide-knob');
-    const event = (x: number, time: number) => ({
-      nativeEvent: { touches: [], changedTouches: [] },
+  // Testler art arda çalışır; kapatma çift dokunma sayılmasın diye saat her testte ilerler.
+  const realNow = Date.now;
+  let skipped = 0;
+  beforeEach(() => {
+    jest.clearAllMocks();
+    skipped += 10_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => realNow() + skipped);
+  });
+  afterEach(async () => {
+    await act(async () => tree.unmount());
+    jest.mocked(Date.now).mockRestore();
+  });
+
+  describe('gelen arama', () => {
+    const touch = ([x, y]: [number, number], time: number, [fromX, fromY]: [number, number] = [0, 0]) => ({
+      nativeEvent: { touches: [] },
       touchHistory: {
         numberActiveTouches: 1,
         indexOfSingleActiveTouch: 0,
@@ -152,36 +167,56 @@ describe('InCall ekranı', () => {
         touchBank: [
           {
             touchActive: true,
+            currentPageX: x,
+            currentPageY: y,
+            currentTimeStamp: time,
+            previousPageX: fromX,
+            previousPageY: fromY,
+            previousTimeStamp: time - 10,
             startPageX: 0,
             startPageY: 0,
-            startTimeStamp: 1,
-            currentPageX: x,
-            currentPageY: 0,
-            currentTimeStamp: time,
-            previousPageX: 0,
-            previousPageY: 0,
-            previousTimeStamp: 1,
+            startTimeStamp: 0,
           },
         ],
       },
     });
-    await act(async () => {
-      expect(knob.props.onStartShouldSetResponder(event(0, 1))).toBe(true);
-      knob.props.onResponderGrant(event(0, 2));
-      knob.props.onResponderMove(event(ratio * 300, 40));
-      knob.props.onResponderRelease(event(ratio * 300, 60));
+    const knob = (label: string) =>
+      tree.root.find(n => n.props.accessibilityLabel === label && typeof n.props.onResponderGrant === 'function').props;
+    /** Noktalar sırayla gezilir, sonuncusunda bırakılır. */
+    const swipe = (label: string, ...points: [number, number][]) =>
+      act(async () => {
+        knob(label).onResponderGrant(touch([0, 0], 10));
+        let last: [number, number] = [0, 0];
+        points.forEach((point, i) => {
+          knob(label).onResponderMove(touch(point, 20 + i * 10, last));
+          last = point;
+        });
+        knob(label).onResponderRelease(touch(last, 100, last));
+      });
+
+    beforeEach(() => render([call({ state: 'ringing', connectTime: 0 })]));
+
+    it('kaydırarak cevaplanır ve her yöne kaydırarak reddedilir', async () => {
+      await swipe('Answer', [90, 0]);
+      expect(native.answer).toHaveBeenCalledWith('call-1');
+      expect(native.reject).not.toHaveBeenCalled();
+      await swipe('Decline', [-60, -60]);
+      expect(native.reject).toHaveBeenCalledWith('call-1');
+      expect(native.answer).toHaveBeenCalledTimes(1);
     });
-  };
 
-  beforeEach(() => jest.clearAllMocks());
-  afterEach(async () => act(async () => tree.unmount()));
+    it('dokunmak, az kaydırmak veya geri çekmek bir şey yapmaz', async () => {
+      await swipe('Answer');
+      await swipe('Answer', [40, 0]);
+      await swipe('Decline', [-100, 0], [-20, 0]);
+      expect(native.answer).not.toHaveBeenCalled();
+      expect(native.reject).not.toHaveBeenCalled();
+    });
 
-  it('gelen arama cevaplanır ve reddedilir', async () => {
-    await render([call({ state: 'ringing', connectTime: 0 })]);
-    await press('Answer');
-    expect(native.answer).toHaveBeenCalledWith('call-1');
-    await press('Decline');
-    expect(native.reject).toHaveBeenCalledWith('call-1');
+    it('ekran okuyucuda çift dokunmak yeterlidir', async () => {
+      await act(async () => knob('Answer').onAccessibilityAction());
+      expect(native.answer).toHaveBeenCalledWith('call-1');
+    });
   });
 
   it('aktif aramada ses, bekletme ve kapatma komutları gider', async () => {
@@ -192,20 +227,40 @@ describe('InCall ekranı', () => {
     expect(native.setAudioRoute).toHaveBeenCalledWith('speaker');
     await press('Hold');
     expect(native.hold).toHaveBeenCalledWith('call-1', true);
-    await slide(1);
+    await press('End call');
     expect(native.hangup).toHaveBeenCalledWith('call-1');
   });
 
-  it('görüşme ancak sonuna kadar kaydırınca biter; ekran okuyucuda çift dokunma yeter', async () => {
-    await render([call()]);
-    await slide(0);
-    await slide(0.6);
-    expect(native.hangup).not.toHaveBeenCalled();
-    await slide(0.9);
-    expect(native.hangup).toHaveBeenCalledTimes(1);
-    const slider = tree.root.find(n => typeof n.type === 'string' && n.props.accessibilityLabel === 'End call');
-    await act(async () => slider.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }));
-    expect(native.hangup).toHaveBeenCalledTimes(2);
+  it('çift dokunma, kapanan çağrının yerine gelen bekleyen görüşmeyi bitirmez', async () => {
+    const start = Date.now();
+    const now = jest.mocked(Date.now);
+    now.mockReturnValue(start);
+    const held = call({ id: 'call-9', name: 'Veli', state: 'holding' });
+    await render([call({ id: 'call-8' }), held]);
+    await press('End call');
+    await act(async () => tree.unmount());
+    await render([held]);
+    now.mockReturnValue(start + 300);
+    await press('End call');
+    expect(native.hangup.mock.calls).toEqual([['call-8']]);
+    now.mockReturnValue(start + 1500);
+    await press('End call');
+    expect(native.hangup).toHaveBeenLastCalledWith('call-9');
+  });
+
+  it('görüşmede numara türü, SIM ve kişinin notu görünür', async () => {
+    jest.mocked(NativeContacts).findByNumber.mockResolvedValueOnce(1);
+    jest.mocked(NativeContacts).getById.mockResolvedValueOnce({
+      id: 1,
+      name: 'Ali',
+      starred: false,
+      photo: '',
+      numbers: [{ number: '+905550000000', label: 'Mobile' }],
+    });
+    followUps.listNotes.mockResolvedValueOnce([{ id: 1, text: 'Teklifi sor', date: 0 }]);
+    await render([call({ name: 'Ali', simSlot: 2 })]);
+    const texts = tree.root.findAllByType(Text).map(n => n.props.children);
+    expect(texts).toEqual(expect.arrayContaining(['Mobile · SIM 2', 'Teklifi sor']));
   });
 
   it('iki arama birleştirilir; operatör izin vermiyorsa düğme kapalıdır', async () => {
@@ -225,10 +280,55 @@ describe('InCall ekranı', () => {
       call({ id: 'call-2', name: 'Veli', parentId: 'call-3' }),
       call({ id: 'call-3', number: '', conference: true }),
     ]);
-    expect(texts()).toEqual(expect.arrayContaining(['Conference call', 'Ali, Veli']));
+    expect(texts()).toEqual(expect.arrayContaining(['Conference call', 'Ali', 'Veli']));
+    // Operatör izin vermiyorsa kişi düğmeleri yoktur.
+    expect(texts()).not.toContain('Private');
     expect(button('Add call').props.disabled).toBe(false);
-    await slide(1);
+    await press('End call');
     expect(native.hangup).toHaveBeenCalledWith('call-3');
+  });
+
+  it('birleştirilmiş görüşmeden bir kişi ayrılır veya çıkarılır; çift dokunma sıradakini çıkarmaz', async () => {
+    jest.mocked(Date.now).mockReturnValue(5_000_000_000_000);
+    await render([
+      call({ name: 'Ali', parentId: 'call-3', canSplit: true, canDrop: true }),
+      call({ id: 'call-2', name: 'Veli', parentId: 'call-3', canDrop: true }),
+      call({ id: 'call-3', number: '', conference: true }),
+    ]);
+    await press('Talk privately: Ali');
+    expect(native.split).toHaveBeenCalledWith('call-1');
+    native.hangup.mockClear();
+    await press('Remove from call: Ali');
+    await press('Remove from call: Veli');
+    expect(native.hangup.mock.calls).toEqual([['call-1']]);
+  });
+
+  it('dahili numara sorulur; gönderilir veya vazgeçilir', async () => {
+    const tap = (label: string) =>
+      act(async () => {
+        const text = tree.root.findAllByType(Text).find(n => n.props.children === label);
+        let node = text?.parent;
+        while (node && typeof node.props.onPress !== 'function') {
+          node = node.parent;
+        }
+        node?.props.onPress();
+      });
+    await render([call({ postDial: '204' })]);
+    expect(tree.root.findAllByType(Text).map(n => n.props.children)).toContain('Send the extension? 204');
+    await tap('Send');
+    expect(native.continuePostDial).toHaveBeenLastCalledWith('call-1', true);
+    await tap('Cancel');
+    expect(native.continuePostDial).toHaveBeenLastCalledWith('call-1', false);
+  });
+
+  it("çift SIM'de gelen aramanın SIM'i yazar, tek SIM'de yazmaz", async () => {
+    const texts = () => tree.root.findAllByType(Text).map(n => n.props.children);
+    await render([call({ state: 'ringing', simSlot: 2, simLabel: 'İş hattı' })]);
+    expect(texts()).toContain('SIM 2 · İş hattı');
+    await act(async () => tree.unmount());
+    await render([call({ state: 'ringing' })]);
+    expect(texts().filter(x => String(x).startsWith('SIM'))).toEqual([]);
+    expect(simName({ simSlot: 1, simLabel: 'SIM1' })).toBe('SIM 1');
   });
 
   it('arama ekle: tek ve bekletilebilen görüşmede açıktır', async () => {
@@ -251,7 +351,7 @@ describe('InCall ekranı', () => {
     await act(async () => five.props.onPressOut());
     expect(native.stopDtmf).toHaveBeenCalledWith('call-1');
     expect(tree.root.findAll(n => n.props.accessibilityLabel === 'Mute')).toHaveLength(0);
-    await slide(1);
+    await press('End call');
     expect(native.hangup).toHaveBeenCalledWith('call-1');
     await press('Hide');
     expect(button('Mute')).toBeTruthy();
@@ -271,8 +371,20 @@ describe('InCall ekranı', () => {
         .map(n => StyleSheet.flatten(n.props.style)?.backgroundColor)
         .filter(Boolean);
     expect(background('Bluetooth')).toContain(lightColors.callGreen);
-    expect(background('Speaker')).toEqual([]);
+    expect(background('Speaker')).not.toContain(lightColors.callGreen);
     native.getAudioState.mockReturnValue({ muted: false, route: 'earpiece', supportedRoutes: ['earpiece', 'speaker'] });
+  });
+
+  it('Bluetooth düğmesi cihaz yokken de durur; otomatik kapatma açıksa ve cihaz yoksa gizlenir', async () => {
+    const toast = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => undefined);
+    native.setAudioRoute.mockClear();
+    await render([call()]);
+    await press('Bluetooth');
+    expect(toast).toHaveBeenCalledWith('No Bluetooth device connected', ToastAndroid.SHORT);
+    expect(native.setAudioRoute).not.toHaveBeenCalled();
+    await act(async () => updateSettings({ avoidBluetooth: true }));
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Bluetooth' })).toHaveLength(0);
+    await act(async () => updateSettings({ avoidBluetooth: false }));
   });
 
   it('SIM seçimi bekleyen aramada seçilen SIM iletilir', async () => {
@@ -333,8 +445,13 @@ describe('InCall ekranı', () => {
       await render([ringing]);
       await press('Send message');
       expect(native.rejectWithMessage).not.toHaveBeenCalled();
-      await press("I'm in a meeting.");
-      expect(native.rejectWithMessage).toHaveBeenCalledWith('call-1', "I'm in a meeting.");
+      await press(
+        "I'm in a meeting and can't pick up. If it's urgent, can you text me? I can call back when I'm free.",
+      );
+      expect(native.rejectWithMessage).toHaveBeenCalledWith(
+        'call-1',
+        "I'm in a meeting and can't pick up. If it's urgent, can you text me? I can call back when I'm free.",
+      );
       await type('  Later  ');
       await press('Send');
       expect(native.rejectWithMessage).toHaveBeenLastCalledWith('call-1', 'Later');
@@ -345,69 +462,14 @@ describe('InCall ekranı', () => {
       await render([ringing]);
       await press('Send message');
       expect(has('Busy')).toBe(true);
-      expect(has("I'm in a meeting.")).toBe(false);
+      expect(
+        has("I'm in a meeting and can't pick up. If it's urgent, can you text me? I can call back when I'm free."),
+      ).toBe(false);
     });
 
     it('SMS gönderilemeyen aramada sunulmaz', async () => {
       await render([{ ...ringing, canText: false }]);
       expect(has('Send message')).toBe(false);
-    });
-  });
-
-  describe('arama sonu', () => {
-    const summary = { number: '+905550000000', name: 'Ali', duration: 192 };
-    beforeEach(() => native.getCallSummary.mockReturnValue(summary));
-    afterEach(() => {
-      native.getCallSummary.mockReturnValue(null);
-      jest.useRealTimers();
-    });
-
-    it('not ve hatırlatma kaydedilince kapanır', async () => {
-      await render([]);
-      expect(button('Save').props.disabled).toBe(true);
-      await type(' Teklifi gönder ');
-      const before = Date.now();
-      await press('In 1 hour');
-      await press('Save');
-      const [number, note, at] = followUps.save.mock.calls[0];
-      expect([number, note]).toEqual(['+905550000000', 'Teklifi gönder']);
-      expect(Math.abs(at - before - 3600_000)).toBeLessThan(5000);
-      expect(native.closeCallSummary).toHaveBeenCalledTimes(1);
-    });
-
-    it('kayıt başarısızsa ekran açık kalır', async () => {
-      followUps.save.mockRejectedValueOnce(new Error('disk'));
-      await render([]);
-      await type('Not');
-      await press('Save');
-      expect(native.closeCallSummary).not.toHaveBeenCalled();
-      expect(tree.root.findByType(TextInput).props.value).toBe('Not');
-    });
-
-    it('dokunulmazsa 8 saniyede kapanır, yazmaya başlanınca kapanmaz', async () => {
-      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask', 'performance'] });
-      await render([]);
-      await act(async () => jest.advanceTimersByTime(8100));
-      expect(native.closeCallSummary).toHaveBeenCalledTimes(1);
-      await act(async () => tree.unmount());
-      await render([]);
-      await type('N');
-      await act(async () => jest.advanceTimersByTime(20000));
-      expect(native.closeCallSummary).toHaveBeenCalledTimes(1);
-    });
-
-    it('ekrandan çıkılınca yazılan not kaydedilir', async () => {
-      const spy = jest.spyOn(AppState, 'addEventListener');
-      await render([]);
-      await type('Yarım not');
-      const handler = spy.mock.calls[spy.mock.calls.length - 1][1];
-      await act(async () => handler('background'));
-      expect(followUps.save).toHaveBeenCalledWith('+905550000000', 'Yarım not', 0);
-    });
-
-    it('yeni arama varken görünmez', async () => {
-      await render([call({ state: 'ringing' })]);
-      expect(has('Save')).toBe(false);
     });
   });
 });

@@ -7,6 +7,8 @@ export interface Spec extends TurboModule {
   setString(key: string, value: string): void;
   /** Uygulama sürümü (android/app/build.gradle, versionName). */
   getVersion(): string;
+  /** Çok kısa bir titreşim. Telefonun dokunma titreşimi kapalıysa bir şey yapmaz. */
+  tick(): void;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('AppSettings');

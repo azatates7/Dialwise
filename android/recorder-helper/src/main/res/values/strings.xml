@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Dialwise Recorder</string>
+    <string name="status_setup">Finish setup</string>
+    <string name="status_ready">Ready</string>
+    <string name="about">This helper records calls for Dialwise. Turn recording on or off in Dialwise settings. Audio is saved only in Dialwise and never leaves your phone.\n\nIn many countries you must tell the other person that you’re recording. That’s your responsibility.</string>
+    <string name="mic_title">1. Microphone</string>
+    <string name="mic_done">1. Microphone: allowed</string>
+    <string name="mic_text">Used only during a call, when recording is on in Dialwise.</string>
+    <string name="mic_action">Allow microphone</string>
+    <string name="access_title">2. Accessibility</string>
+    <string name="access_done">2. Accessibility: on</string>
+    <string name="access_text">Android gives the microphone during a call only to apps with an accessibility service turned on. That’s the only reason for this service: it doesn’t read your screen or what you type.</string>
+    <string name="access_action">Open accessibility settings</string>
+    <string name="restricted_text">If Android says the setting is restricted: open app info, tap ⋮ at the top right, then “Allow restricted settings”. Then try again.</string>
+    <string name="info_action">Open app info</string>
+    <string name="service_name">Dialwise call recording</string>
+    <string name="service_summary">Lets Dialwise record calls</string>
+    <string name="service_description">Keeps the microphone available while Dialwise records a call. It doesn’t read your screen or what you type.</string>
+</resources>

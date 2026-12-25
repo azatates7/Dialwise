@@ -10,6 +10,7 @@ import com.azatates.dialwise.contacts.ContactLookup
 import com.azatates.dialwise.modules.AppSettingsModule
 import com.azatates.dialwise.telecom.CallManager
 import com.azatates.dialwise.telecom.EndedCall
+import com.azatates.dialwise.telecom.MissedCalls
 import com.azatates.dialwise.telecom.SimCountry
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -32,7 +33,8 @@ object FollowUps {
 
     /**
      * Biten her aramada çağrılır. Reddedilen arama için 30 dakikalık hatırlatma kurar; aynı kişiyle
-     * yapılan başka her arama (yeniden araması veya onu araman) bekleyen hatırlatmayı kaldırır.
+     * yapılan başka her arama (yeniden araması veya onu araman) bekleyen hatırlatmayı kaldırır. Kullanıcının
+     * kurduğu hatırlatma ise ancak konuşulunca kalkar.
      */
     fun onCallEnded(context: Context, call: EndedCall) {
         val app = context.applicationContext
@@ -42,6 +44,8 @@ object FollowUps {
             try {
                 val person = personOf(app, call.number)
                 clearRejected(app, person)
+                if (call.durationMs > 0) clearCallbacks(app, person)
+                if (call.durationMs > 0 || call.dialed) MissedCalls.cancel(app, person.numberKey)
                 if (call.rejected && rejectedReminderOn(app)) {
                     add(app, call.number, person, Reminder.REJECTED, "", endedAt, endedAt + REJECTED_DELAY_MS)
                 }
@@ -51,7 +55,7 @@ object FollowUps {
         }
     }
 
-    /** Arama sonundaki not ve hatırlatma. remindAt 0 ise yalnızca not kaydedilir. */
+    /** Not ve hatırlatma. remindAt 0 ise yalnızca not kaydedilir. */
     fun save(context: Context, number: String, note: String, remindAt: Long) {
         val person = personOf(context, number)
         if (note.isNotEmpty()) FollowUpsDb.get(context).addNote(person.numberKey, note)
@@ -62,6 +66,14 @@ object FollowUps {
 
     fun notes(context: Context, numbers: List<String>): List<Note> =
         if (numbers.isEmpty()) emptyList() else FollowUpsDb.get(context).notes(numbers.map { keyOf(context, it) })
+
+    /** Tüm notlar, yeniden eskiye; kişinin rehberdeki güncel adıyla. */
+    fun allNotes(context: Context): List<NoteWithPerson> {
+        val names = HashMap<String, String>()
+        return FollowUpsDb.get(context).allNotes().map { (note, number) ->
+            NoteWithPerson(note, number, names.getOrPut(number) { ContactLookup.find(context, number)?.name.orEmpty() })
+        }
+    }
 
     /** Bu numaralar için kullanıcının kurduğu, henüz zamanı gelmemiş hatırlatmalar. */
     fun callbacks(context: Context, numbers: List<String>): List<Reminder> {
@@ -93,8 +105,6 @@ object FollowUps {
     fun rescheduleAll(context: Context) =
         FollowUpsDb.get(context).reminders().forEach { schedule(context, it.id, it.dueAt) }
 
-    fun afterCallNoteOn(context: Context): Boolean = AppSettingsModule.json(context).optBoolean("afterCallNote", true)
-
     private fun rejectedReminderOn(context: Context): Boolean =
         AppSettingsModule.json(context).optBoolean("rejectedReminder", true)
 
@@ -104,6 +114,10 @@ object FollowUps {
             .forEach { cancel(context, it.id) }
         FollowUpNotifications.cancelRejected(context, person.numberKey)
     }
+
+    private fun clearCallbacks(context: Context, person: Person) = FollowUpsDb.get(context).reminders()
+        .filter { it.kind == Reminder.CALLBACK && matches(it, person) }
+        .forEach { cancel(context, it.id) }
 
     /** Kişinin başka numarasından yapılan arama da sayılır. */
     private fun matches(r: Reminder, p: Person): Boolean =
@@ -136,7 +150,7 @@ object FollowUps {
         return Person(keyOf(context, number), contact?.lookupKey.orEmpty(), contact?.name.orEmpty())
     }
 
-    private fun keyOf(context: Context, number: String): String =
+    internal fun keyOf(context: Context, number: String): String =
         PhoneNumberUtils.formatNumberToE164(number, SimCountry.iso(context))
             ?: PhoneNumberUtils.normalizeNumber(number).ifEmpty { number }
 

@@ -2,7 +2,7 @@ package com.azatates.dialwise.modules
 
 import android.Manifest
 import android.content.ContentUris
-import android.content.Intent
+import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.os.Handler
@@ -25,13 +25,13 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Sistem rehberini okur. Kişi ekleme ve düzenleme sistemin kişi editöründe yapılır.
+ * Sistem rehberini okur ve favori yıldızını değiştirir. Ekleme, düzenleme ve silme ContactEditorModule'dedir.
  * Liste bir kez okunup sıralanır, JS'e sayfa sayfa verilir; rehber değişince yeniden okunur.
  */
 class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec(reactContext) {
 
     private data class Row(val id: Long, val name: String, val starred: Boolean, val photo: String)
-    private data class PhoneRow(val contactId: Long, val number: String)
+    private data class PhoneRow(val contactId: Long, val number: String, val type: Int, val customLabel: String?)
 
     private val executor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
@@ -76,12 +76,14 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
 
     override fun listPhones(page: ReadableMap, promise: Promise) = read(promise) {
         val all = phones ?: readPhones().also { phones = it }
+        val resources = AppLanguage.localized(reactApplicationContext).resources
         Arguments.createArray().apply {
             all.page(page).forEach { row ->
                 pushMap(
                     Arguments.createMap().apply {
                         putDouble("contactId", row.contactId.toDouble())
                         putString("number", row.number)
+                        putString("label", Phone.getTypeLabel(resources, row.type, row.customLabel).toString())
                     },
                 )
             }
@@ -94,31 +96,39 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
         (ContactLookup.find(reactApplicationContext, number)?.id ?: 0L).toDouble()
     }
 
-    override fun openInsert(number: String?, promise: Promise) = open(
-        Intent(Intent.ACTION_INSERT, Contacts.CONTENT_URI).apply {
-            if (!number.isNullOrEmpty()) putExtra(ContactsContract.Intents.Insert.PHONE, number)
-        },
-        promise,
-    )
+    override fun idOfKey(key: String, promise: Promise) = read(promise) {
+        (ContactLookup.idOf(reactApplicationContext, key) ?: 0L).toDouble()
+    }
 
-    override fun openEdit(id: Double, promise: Promise) = open(
-        Intent(Intent.ACTION_EDIT)
-            .setDataAndType(ContentUris.withAppendedId(Contacts.CONTENT_URI, id.toLong()), Contacts.CONTENT_ITEM_TYPE),
-        promise,
-    )
+    override fun setStarred(id: Double, starred: Boolean, promise: Promise) =
+        withPermission(Manifest.permission.WRITE_CONTACTS, promise) {
+            val changed = resolver.update(
+                ContentUris.withAppendedId(Contacts.CONTENT_URI, id.toLong()),
+                ContentValues().apply { put(Contacts.STARRED, if (starred) 1 else 0) },
+                null,
+                null,
+            )
+            // Kişi bu arada silinmiş veya başka bir kişiyle birleştirilmiş olabilir.
+            check(changed > 0) { "Contact not found" }
+            contacts = null
+            null
+        }
 
     // ---- Okuma ----
 
-    private fun read(promise: Promise, block: () -> Any?) {
-        if (ContextCompat.checkSelfPermission(reactApplicationContext, Manifest.permission.READ_CONTACTS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            promise.reject("E_PERMISSION", "READ_CONTACTS permission is not granted")
+    private fun read(promise: Promise, block: () -> Any?) =
+        withPermission(Manifest.permission.READ_CONTACTS, promise) {
+            observe()
+            block()
+        }
+
+    private fun withPermission(permission: String, promise: Promise, block: () -> Any?) {
+        if (ContextCompat.checkSelfPermission(reactApplicationContext, permission) != PackageManager.PERMISSION_GRANTED) {
+            promise.reject("E_PERMISSION", "$permission is not granted")
             return
         }
         executor.execute {
             try {
-                observe()
                 promise.resolve(block())
             } catch (e: Exception) {
                 promise.reject("E_CONTACTS", e.message, e)
@@ -157,7 +167,7 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
                 val number = c.getString(1) ?: continue
                 // Mesajlaşma uygulamaları aynı numarayı kişiye ikinci kez ekleyebiliyor.
                 if (seen.add("${c.getLong(0)}|${comparable(number, c.getString(2))}")) {
-                    rows.add(PhoneRow(c.getLong(0), number))
+                    rows.add(PhoneRow(c.getLong(0), number, c.getInt(3), c.getString(4)))
                 }
             }
         }
@@ -197,20 +207,6 @@ class ContactsModule(reactContext: ReactApplicationContext) : NativeContactsSpec
     }
 
     // ---- Yardımcılar ----
-
-    private fun open(intent: Intent, promise: Promise) {
-        val activity = reactApplicationContext.currentActivity
-        if (activity == null) {
-            promise.reject("E_NO_ACTIVITY", "No activity to start the contact editor from")
-            return
-        }
-        try {
-            activity.startActivity(intent.putExtra("finishActivityOnSaveCompleted", true))
-            promise.resolve(null)
-        } catch (e: Exception) {
-            promise.reject("E_CONTACT_EDITOR", e.message, e)
-        }
-    }
 
     private fun comparable(number: String, normalized: String?): String =
         normalized ?: PhoneNumberUtils.normalizeNumber(number)

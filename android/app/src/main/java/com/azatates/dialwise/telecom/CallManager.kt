@@ -1,14 +1,19 @@
 package com.azatates.dialwise.telecom
 
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.DisconnectCause
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.VideoProfile
 import android.util.Log
+import com.azatates.dialwise.AppLanguage
+import com.azatates.dialwise.R
 import com.azatates.dialwise.contacts.ContactLookup
 import com.azatates.dialwise.modules.AppSettingsModule
 import java.util.concurrent.ConcurrentHashMap
@@ -33,6 +38,22 @@ data class CallInfo(
     val conference: Boolean,
     /** İçinde olduğu birleştirilmiş görüşme; yoksa boş. */
     val parentId: String,
+    /** Aramanın SIM yuvası; tek SIM'de veya bilinmiyorsa 0. */
+    val simSlot: Int,
+    /** SIM'in telefonda verilen adı; simSlot 0 ise boş. */
+    val simLabel: String,
+    /** Birleştirilmiş görüşmedeki kişi: ayrılıp özel konuşulabilir mi, tek başına çıkarılabilir mi. */
+    val canSplit: Boolean,
+    val canDrop: Boolean,
+    /** Numaranın devamında gönderilmek için onay bekleyen rakamlar (dahili numara); yoksa boş. */
+    val postDial: String,
+)
+
+/** Bildirimde gösterilen rehber bilgisi. */
+class CallerInfo(
+    /** "Cep", "İş"… */
+    val label: String,
+    val photo: Bitmap?,
 )
 
 /** Listeden çıkan bir arama. */
@@ -73,11 +94,11 @@ object CallManager {
         /** onCallRemoved'dan önce gelir. */
         fun onCallEnded(call: EndedCall) = Unit
 
-        /** Arama sonu ekranı açılacak (null: kapanacak). */
-        fun onSummaryChanged(call: EndedCall?) = Unit
-
         /** Meşgul numara için geri sayım başladı (null: vazgeçildi). */
         fun onRedialChanged(plan: RedialPlan?) = Unit
+
+        /** Arama ekranı göründü veya kapandı. */
+        fun onScreenVisibleChanged(visible: Boolean) = Unit
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -88,22 +109,24 @@ object CallManager {
 
     private val rejected = HashSet<String>()
     private val dialed = HashSet<String>()
+    private val postDials = ConcurrentHashMap<String, String>()
 
     /** "Sonlandır ve cevapla": süren görüşme bitince cevaplanacak çağrı. */
     private var pendingAnswer: String? = null
 
-    /** Son biten arama ve arama sonu ekranında gösterilen arama. */
+    /** Son biten arama. */
     var lastEnded: EndedCall? = null
-        private set
-    var summary: EndedCall? = null
         private set
     var redial: RedialPlan? = null
         private set
 
-    private class NameLookup(val number: String, val name: String)
+    private class NameLookup(val number: String, val name: String, val info: CallerInfo? = null)
 
     /** Çağrı id'si → aranan numara ve bulunan ad. Yalnızca ana thread'de yazılır. */
     private val names = ConcurrentHashMap<String, NameLookup>()
+
+    @Volatile
+    private var sims: Map<PhoneAccountHandle, SimInfo>? = null
     private val lookupExecutor = Executors.newSingleThreadExecutor()
 
     /** Bağlı InCallService. Mute ve ses yönlendirme için gerekli. */
@@ -115,6 +138,14 @@ object CallManager {
     /** Kullanıcı bu görüşmede Bluetooth'u panelden kendisi seçti; "Bluetooth kullanma" ayarı karışmaz. */
     private var bluetoothChosen = false
     private var bluetoothAvoided = 0
+
+    /** Arama ekranı (InCallActivity) şu an görünüyor mu. */
+    var screenVisible = false
+        internal set(value) {
+            if (field == value) return
+            field = value
+            listeners.forEach { it.onScreenVisibleChanged(value) }
+        }
 
     fun addListener(listener: Listener) {
         listeners.add(listener)
@@ -146,6 +177,11 @@ object CallManager {
                 publish(id, call)
             }
 
+            override fun onPostDialWait(call: Call, remainingPostDialSequence: String) {
+                postDials[id] = remainingPostDialSequence
+                publish(id, call)
+            }
+
             override fun onParentChanged(call: Call, parent: Call?) = publish(id, call)
 
             override fun onChildrenChanged(call: Call, children: List<Call>) = publishChildren(call)
@@ -154,7 +190,6 @@ object CallManager {
         }
         callbacks[id] = callback
         call.registerCallback(callback, mainHandler)
-        if (summary != null) showSummary(null)
         redial = null
         markDialed(id, stateOf(call))
         val info = toInfo(id, call)
@@ -172,6 +207,8 @@ object CallManager {
         lastEnded = ended
         calls.remove(id)
         names.remove(id)
+        postDials.remove(id)
+        if (calls.isEmpty()) sims = null
         rejected.remove(id)
         dialed.remove(id)
         if (pendingAnswer == id) pendingAnswer = null
@@ -239,12 +276,6 @@ object CallManager {
         }
     }
 
-    /** Arama sonu ekranını açar veya kapatır. */
-    fun showSummary(call: EndedCall?) {
-        summary = call
-        listeners.forEach { it.onSummaryChanged(call) }
-    }
-
     internal fun showRedial(plan: RedialPlan?) {
         redial = plan
         listeners.forEach { it.onRedialChanged(plan) }
@@ -308,6 +339,22 @@ object CallManager {
         }
     }
 
+    /** Kişiyi birleştirilmiş görüşmeden ayırır; onunla konuşulur, sistem diğerlerini bekletir. */
+    fun split(id: String) {
+        calls[id]?.splitFromConference()
+    }
+
+    /** Bekleyen dahili numarayı gönderir veya göndermekten vazgeçer. */
+    fun continuePostDial(id: String, send: Boolean) {
+        val call = calls[id] ?: return
+        if (postDials.remove(id) == null) return
+        call.postDialContinue(send)
+        publish(id, call)
+    }
+
+    /** Arayanın numara türü ve resmi; rehberde yoksa veya henüz okunmadıysa null. */
+    fun callerInfo(id: String): CallerInfo? = names[id]?.info
+
     fun selectPhoneAccount(id: String, handle: PhoneAccountHandle) {
         calls[id]?.phoneAccountSelected(handle, false)
     }
@@ -363,18 +410,26 @@ object CallManager {
         if (context == null || number.isEmpty() || names[id]?.number == number) return
         names[id] = NameLookup(number, "")
         lookupExecutor.execute {
-            val name = try {
-                ContactLookup.find(context, number)?.name.orEmpty()
+            val contact = try {
+                ContactLookup.find(context, number)
             } catch (e: Exception) {
                 Log.w("CallManager", "Contact lookup failed", e)
-                ""
+                null
             }
-            if (name.isEmpty()) return@execute
-            mainHandler.post {
+            if (contact == null || contact.name.isEmpty()) return@execute
+            val label = Phone.getTypeLabel(
+                AppLanguage.localized(context).resources,
+                contact.phoneType,
+                contact.phoneLabel,
+            ).toString()
+            fun show(photo: Bitmap?) = mainHandler.post {
                 if (calls[id] !== call) return@post
-                names[id] = NameLookup(number, name)
+                names[id] = NameLookup(number, contact.name, CallerInfo(label, photo))
                 publish(id, call)
             }
+            // Ad, fotoğrafın okunmasını beklemez.
+            show(null)
+            CallerIcon.photo(context, contact.photo)?.let(::show)
         }
     }
 
@@ -382,20 +437,32 @@ object CallManager {
 
     /** Bazı operatörler birleştirilmiş görüşmeye kendi iç adresini yazıyor; o numara sayılmaz. */
     private fun numberOf(call: Call): String =
-        if (isConference(call)) "" else call.details.handle?.schemeSpecificPart.orEmpty()
+        if (isConference(call)) "" else call.details.handle?.schemeSpecificPart.orEmpty().let(PostDial::main)
+
+    /** Sesli mesaj aramasının numarası yoktur; adı yazılır. */
+    private fun nameOf(id: String, call: Call): String {
+        val context = service
+        val voicemail = call.details.handle?.scheme == PhoneAccount.SCHEME_VOICEMAIL
+        return if (voicemail && context != null) {
+            AppLanguage.localized(context).getString(R.string.voicemail)
+        } else {
+            names[id]?.name.orEmpty()
+        }
+    }
 
     private fun idOf(call: Call): String? = calls.entries.firstOrNull { it.value == call }?.key
 
     @Suppress("DEPRECATION")
-    private fun stateOf(call: Call): Int =
+    internal fun stateOf(call: Call): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) call.details.state else call.state
 
     private fun toInfo(id: String, call: Call): CallInfo {
         val details = call.details
+        val sim = simOf(details.accountHandle)
         return CallInfo(
             id = id,
             number = numberOf(call),
-            name = names[id]?.name.orEmpty(),
+            name = nameOf(id, call),
             state = stateName(stateOf(call)),
             direction = when (details.callDirection) {
                 Call.Details.DIRECTION_INCOMING -> "incoming"
@@ -408,7 +475,19 @@ object CallManager {
             canMerge = call.conferenceableCalls.isNotEmpty() || details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE),
             conference = isConference(call),
             parentId = call.parent?.let { idOf(it) }.orEmpty(),
+            simSlot = sim?.slot ?: 0,
+            simLabel = sim?.label.orEmpty(),
+            canSplit = details.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE),
+            canDrop = details.can(Call.Details.CAPABILITY_DISCONNECT_FROM_CONFERENCE),
+            postDial = postDials[id].orEmpty(),
         )
+    }
+
+    /** Çağrı bilgisi sık üretildiği için SIM'ler çağrılar bitene kadar bir kez okunur. */
+    private fun simOf(account: PhoneAccountHandle?): SimInfo? {
+        val context = service?.applicationContext
+        if (account == null || context == null) return null
+        return (sims ?: SimAccounts.infos(context).also { sims = it })[account]
     }
 
     private fun stateName(state: Int): String = when (state) {

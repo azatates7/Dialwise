@@ -1,0 +1,32 @@
+// Rehberim'in kayıt yardımcısı: ayrı APK, Play'e yüklenmez. Bkz. docs/recorder-helper.md
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+
+// İki uygulama birbirini imzasından tanır; aynı anahtarla imzalanmalılar.
+evaluationDependsOn(":app")
+
+android {
+    namespace "com.azatates.dialwise.recorder"
+    compileSdk rootProject.ext.compileSdkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    defaultConfig {
+        applicationId "com.azatates.dialwise.recorder"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+    }
+    buildFeatures { aidl true }
+    sourceSets.main.aidl.srcDirs += "../recorder-api"
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildTypes {
+        release {
+            signingConfig project(":app").android.buildTypes.release.signingConfig
+            minifyEnabled false
+        }
+    }
+}

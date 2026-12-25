@@ -15,9 +15,7 @@ import java.io.File
  * MediaRecorder sarmalayıcı + ses kaynağı fallback zinciri. CallRecorder projesinden taşındı
  * (docs/existing-recorder.md). Ana thread'den çağrılır.
  */
-class CallRecorder(private val context: Context) {
-
-    data class Result(val file: File, val source: String, val durationMs: Long)
+class CallRecorder(private val context: Context) : AudioRecorder {
 
     private val handler = Handler(Looper.getMainLooper())
     private var recorder: MediaRecorder? = null
@@ -28,14 +26,12 @@ class CallRecorder(private val context: Context) {
     private var silenceCheck: Runnable? = null
     private var sound = false
 
-    /** Kaydı başlatır; hiçbir kaynak çalışmazsa false döner. */
-    fun start(output: File): Boolean {
+    override fun start(output: File): Boolean {
         file = output
         return startFrom(0)
     }
 
-    /** Kaydı durdurur. Kayıt yoksa veya dosya bozuksa null döner (dosya silinir). */
-    fun stop(): Result? {
+    override fun stop(): AudioRecorder.Result? {
         silenceCheck?.let { handler.removeCallbacks(it) }
         silenceCheck = null
         val r = recorder ?: return null
@@ -45,7 +41,7 @@ class CallRecorder(private val context: Context) {
         recorder = null
         return try {
             r.stop()
-            Result(f, source, duration)
+            AudioRecorder.Result(f, source, duration)
         } catch (e: RuntimeException) {
             // start()'tan hemen sonra stop() çağrılırsa MediaRecorder exception atar
             Log.w(TAG, "Kayıt düzgün kapatılamadı, dosya siliniyor: ${e.message}")
@@ -56,8 +52,7 @@ class CallRecorder(private val context: Context) {
         }
     }
 
-    /** Kayıtta şimdiye kadar hiç ses duyuldu mu. Kapatılan mikrofon tam sıfır verir, sessiz oda vermez. */
-    fun hasSound(): Boolean {
+    override fun hasSound(): Boolean {
         if (!sound) sound = (recorder?.maxAmplitude ?: 0) > 0
         return sound
     }
@@ -75,8 +70,7 @@ class CallRecorder(private val context: Context) {
             ?.let { r.setPreferredDevice(it) }
     }
 
-    /** Sistem şu an mikrofonu bu kayda kapatmış mı (Android 10+ arama kısıtı). Bilinmiyorsa null. */
-    fun isSilenced(): Boolean? = recorder?.activeRecordingConfiguration?.isClientSilenced
+    override fun isSilenced(): Boolean? = recorder?.activeRecordingConfiguration?.isClientSilenced
 
     private fun startFrom(index: Int): Boolean {
         val output = file ?: return false

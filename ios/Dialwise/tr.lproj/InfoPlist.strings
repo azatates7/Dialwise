@@ -1,0 +1,3 @@
+CFBundleDisplayName = "Rehberim";
+NSContactsUsageDescription = "Kişilerin uygulamada gösterilir, aranır ve düzenlenir. Sen paylaşmadıkça iPhone'undan çıkmaz.";
+NSCameraUsageDescription = "Bir kişi için fotoğraf çekerken kullanılır.";

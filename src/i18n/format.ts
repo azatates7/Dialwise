@@ -9,8 +9,18 @@ export function langFromLocale(locale: string | undefined | null): Lang {
 }
 
 const TR_FOLD: Record<string, string> = {
-  Ç: 'C', ç: 'c', Ğ: 'G', ğ: 'g', ı: 'i', İ: 'I',
-  Ö: 'O', ö: 'o', Ş: 'S', ş: 's', Ü: 'U', ü: 'u',
+  Ç: 'C',
+  ç: 'c',
+  Ğ: 'G',
+  ğ: 'g',
+  ı: 'i',
+  İ: 'I',
+  Ö: 'O',
+  ö: 'o',
+  Ş: 'S',
+  ş: 's',
+  Ü: 'U',
+  ü: 'u',
 };
 
 /** Türkçe ve diğer aksanlı harfleri ASCII karşılıklarına çevirir (T9 ve EN indeksi için). */
@@ -81,12 +91,32 @@ export function formatDuration(totalSeconds: number, lang: Lang): string {
   return `${sec}${u.s}`;
 }
 
+// Intl biçimlendirici kurmak telefonda pahalıdır; her satırda yeniden kurulursa kaydırma takılır.
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let format = dateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    dateFormats.set(key, format);
+  }
+  return format;
+}
+
+/** Saat dilimi veya 12/24 saat ayarı değişmiş olabilir: uygulama öne gelince çağrılır. */
+export function resetDateFormats(): void {
+  dateFormats.clear();
+}
+
+const twoDigits = (n: number) => String(n).padStart(2, '0');
+
 /** Saat: TR her zaman 24 saat; EN cihazın kendi biçimini kullanır. */
 export function formatTime(date: Date, lang: Lang): string {
   if (lang === 'tr') {
-    return new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
+    return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
   }
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
+  return dateFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
 }
 
 /** Dosya boyutu: TR "1,5 MB", EN "1.5 MB". */
@@ -103,12 +133,7 @@ function sameDay(a: Date, b: Date): boolean {
 }
 
 /** Recents bölüm başlığı: Bugün / Dün / "18 Kasım" (TR), Today / Yesterday / "Nov 18" (EN). */
-export function dayHeader(
-  date: Date,
-  now: Date,
-  lang: Lang,
-  labels: { today: string; yesterday: string },
-): string {
+export function dayHeader(date: Date, now: Date, lang: Lang, labels: { today: string; yesterday: string }): string {
   if (sameDay(date, now)) {
     return labels.today;
   }
@@ -117,7 +142,7 @@ export function dayHeader(
     return labels.yesterday;
   }
   const withYear = date.getFullYear() !== now.getFullYear();
-  return new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
+  return dateFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
     day: 'numeric',
     month: lang === 'tr' ? 'long' : 'short',
     ...(withYear ? { year: 'numeric' } : {}),

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kayıt paylaşırken FileProvider'ın açabileceği tek klasör. -->
+<!-- FileProvider'ın açabileceği klasörler: paylaşılan .vcf ve kameranın yazacağı kişi fotoğrafı. Ses kayıtları açılamaz. -->
 <paths>
-    <files-path name="recordings" path="recordings/" />
+    <cache-path name="import" path="import/" />
+    <cache-path name="photo" path="photo/" />
 </paths>

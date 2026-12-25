@@ -34,6 +34,8 @@ export interface Spec extends TurboModule {
   remove(ids: ReadonlyArray<number>): Promise<void>;
   /** Cevapsız arama bildirimini kaldırır ve aramaları görüldü sayar. Varsayılan telefon uygulaması değilse etkisizdir. */
   markMissedAsRead(): void;
+  /** Henüz görülmemiş cevapsız arama sayısı. Okunamıyorsa 0. */
+  countNewMissed(): Promise<number>;
 
   readonly onCallLogChanged: CodegenTypes.EventEmitter<void>;
 }

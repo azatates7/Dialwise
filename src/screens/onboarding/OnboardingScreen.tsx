@@ -75,7 +75,8 @@ export function OnboardingScreen({ onRequest, onSkip }: Props) {
           style={({ pressed }) => [
             styles.primary,
             { backgroundColor: colors.accent, opacity: pressed || busy ? 0.7 : 1 },
-          ]}>
+          ]}
+        >
           <Text style={[styles.primaryText, { color: colors.onAccent }]}>{t('onboarding.action')}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={onSkip} style={styles.secondary}>

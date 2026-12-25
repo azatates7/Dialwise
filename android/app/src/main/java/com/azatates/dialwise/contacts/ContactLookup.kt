@@ -9,12 +9,28 @@ import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.PhoneLookup
 import androidx.core.content.ContextCompat
 
-data class ContactMatch(val id: Long, val name: String, val lookupKey: String)
+data class ContactMatch(
+    val id: Long,
+    val name: String,
+    val lookupKey: String,
+    /** Aranan numaranın türü ve kişinin kendi yazdığı tür adı. */
+    val phoneType: Int,
+    val phoneLabel: String,
+    /** Küçük fotoğrafın adresi; yoksa boş. */
+    val photo: String,
+)
 
 /** Numaradan kişi bulma. Veritabanı sorgusu yapar; ana thread'de çağrılmaz. */
 object ContactLookup {
 
-    private val COLUMNS = arrayOf(PhoneLookup.CONTACT_ID, PhoneLookup.DISPLAY_NAME, PhoneLookup.LOOKUP_KEY)
+    private val COLUMNS = arrayOf(
+        PhoneLookup.CONTACT_ID,
+        PhoneLookup.DISPLAY_NAME,
+        PhoneLookup.LOOKUP_KEY,
+        PhoneLookup.TYPE,
+        PhoneLookup.LABEL,
+        PhoneLookup.PHOTO_URI,
+    )
 
     /** Kişinin kalıcı anahtarı. id, eşitleme ve birleştirmede değişebilir. */
     fun keyOf(context: Context, id: Long): String? = context.contentResolver
@@ -42,7 +58,14 @@ object ContactLookup {
             .query(uri, COLUMNS, null, null, null)
             ?.use {
                 if (it.moveToFirst()) {
-                    ContactMatch(it.getLong(0), it.getString(1).orEmpty(), it.getString(2).orEmpty())
+                    ContactMatch(
+                        id = it.getLong(0),
+                        name = it.getString(1).orEmpty(),
+                        lookupKey = it.getString(2).orEmpty(),
+                        phoneType = it.getInt(3),
+                        phoneLabel = it.getString(4).orEmpty(),
+                        photo = it.getString(5).orEmpty(),
+                    )
                 } else {
                     null
                 }

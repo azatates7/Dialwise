@@ -1,22 +1,25 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
-import { NavigationProp, useFocusEffect, useNavigation } from '@react-navigation/native';
+import { NavigationProp, useFocusEffect, useNavigation, useScrollToTop } from '@react-navigation/native';
 import type { RootStackParamList } from '../../app/navigation';
 import { CallLogNotice } from '../../components/CallLogNotice';
 import { CallRow } from '../../components/CallRow';
 import { FilterChip } from '../../components/FilterChip';
 import { Header } from '../../components/Header';
 import { IconButton } from '../../components/IconButton';
+import { LIST_TUNING } from '../../components/listTuning';
 import { SearchField } from '../../components/SearchField';
-import { Separator } from '../../components/Separator';
+import { SectionTitle } from '../../components/SectionTitle';
+import { useCallbackReminder } from '../../hooks/UseCallbackReminder';
 import { useCallDeletion } from '../../hooks/UseCallDeletion';
 import { CallFilter, useCallLog } from '../../hooks/UseCallLog';
 import { usePhoneActions } from '../../hooks/UsePhoneActions';
+import { usePhotos } from '../../hooks/UsePhotos';
 import { TKey, useI18n } from '../../i18n';
 import { CallLog, CallLogEntry } from '../../native/CallLog';
 import { useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
-import { groupByDay, searchCalls } from './callLogView';
+import { CallGroup, groupByDay, groupCalls, searchCalls, tail } from './callLogView';
 
 const FILTERS: [CallFilter | undefined, TKey][] = [
   [undefined, 'recents.all'],
@@ -39,6 +42,7 @@ export function RecentsScreen() {
   const [query, setQuery] = useState<string | null>(null);
   const searching = query !== null && query.trim() !== '';
   const deleteCalls = useCallDeletion();
+  const remind = useCallbackReminder();
   const [selected, setSelected] = useState(NONE);
   /** Tümü seçiliyse seçime sonradan yüklenen satırlar da girer. */
   const [allSelected, setAllSelected] = useState(false);
@@ -61,9 +65,20 @@ export function RecentsScreen() {
 
   const visible = useMemo(() => searchCalls(entries, query ?? ''), [entries, query]);
   const sections = useMemo(
-    () => groupByDay(visible, new Date(), lang, { today: t('common.today'), yesterday: t('common.yesterday') }),
+    () =>
+      groupByDay(visible, new Date(), lang, { today: t('common.today'), yesterday: t('common.yesterday') }).map(
+        day => ({
+          title: day.title,
+          data: groupCalls(day.data),
+        }),
+      ),
     [visible, lang, t],
   );
+
+  const photos = usePhotos();
+  const list = useRef<SectionList<CallGroup>>(null);
+  // Açık sekmeye yeniden dokununca liste başa döner.
+  useScrollToTop(list);
 
   // Filtreyle gizlenen aramalar seçili kalıp yanlışlıkla silinmesin.
   const selectedIds = useMemo(
@@ -81,11 +96,10 @@ export function RecentsScreen() {
     setQuery(text);
   };
   const toggleSelected = useCallback(
-    (id: number) => {
+    ({ calls }: CallGroup) => {
       const next = new Set(selectedIds);
-      if (!next.delete(id)) {
-        next.add(id);
-      }
+      const chosen = calls.every(c => next.has(c.id));
+      calls.forEach(c => (chosen ? next.delete(c.id) : next.add(c.id)));
       setExpandedId(null);
       setAllSelected(false);
       setSelected(next);
@@ -115,7 +129,10 @@ export function RecentsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Header title={t('tabs.recents')} onSearch={() => search('')} />
+      <Header
+        title={t('tabs.recents')}
+        action={{ icon: 'ic_search', label: t('common.search'), onPress: () => search('') }}
+      />
       {query !== null && <SearchField value={query} onChange={search} autoFocus onClose={() => search(null)} />}
       <View style={styles.bar}>
         {selecting ? (
@@ -149,28 +166,30 @@ export function RecentsScreen() {
         )}
       </View>
       <SectionList
+        {...LIST_TUNING}
+        ref={list}
         sections={sections}
         keyExtractor={item => String(item.id)}
         extraData={[expandedId, selectedIds]}
-        renderItem={({ item }) => (
+        renderItem={({ item, index, section }) => (
           <CallRow
-            entry={item}
+            group={item}
+            first={index === 0}
+            last={index === section.data.length - 1}
+            photo={photos.get(tail(item.calls[0].number))}
             expanded={!selecting && item.id === expandedId}
-            selected={selecting ? allSelected || selected.has(item.id) : null}
+            selected={selecting ? allSelected || item.calls.every(c => selected.has(c.id)) : null}
             swipeEnabled={swipeActions && !selecting}
             onToggle={toggle}
             onSelect={toggleSelected}
             onCall={call}
             onMessage={message}
+            onRemind={remind}
             onDetails={openDetails}
           />
         )}
-        renderSectionHeader={({ section }) => (
-          <Text style={[styles.section, { color: colors.textSecondary, backgroundColor: colors.background }]}>
-            {section.title}
-          </Text>
-        )}
-        ItemSeparatorComponent={Separator}
+        renderSectionHeader={({ section }) => <SectionTitle title={section.title} />}
+        stickySectionHeadersEnabled={false}
         ListEmptyComponent={
           <CallLogNotice
             status={status}
@@ -183,7 +202,7 @@ export function RecentsScreen() {
         }
         keyboardShouldPersistTaps="handled"
         onEndReached={loadMore}
-        onEndReachedThreshold={1}
+        onEndReachedThreshold={2}
         contentContainerStyle={styles.list}
       />
     </View>
@@ -196,5 +215,4 @@ const styles = StyleSheet.create({
   filters: { alignItems: 'center', gap: 8, paddingHorizontal: 12 },
   count: { flex: 1, fontSize: 17, fontWeight: '600' },
   list: { flexGrow: 1, paddingBottom: 16 },
-  section: { fontSize: 14, fontWeight: '600', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6 },
 });

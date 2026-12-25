@@ -79,7 +79,10 @@ it('tel: bağlantısı', () => {
 
 it('5000 kişide tuş başına arama akıcı', () => {
   const many = Array.from({ length: 5000 }, (_, i) => contact(i, `Kişi Numara ${i}`));
-  const big = buildT9Index(many, many.map(c => ({ contactId: c.id, number: `0555${String(c.id).padStart(7, '0')}` })));
+  const big = buildT9Index(
+    many,
+    many.map(c => ({ contactId: c.id, number: `0555${String(c.id).padStart(7, '0')}` })),
+  );
   const start = Date.now();
   searchT9(big, '5474');
   expect(Date.now() - start).toBeLessThan(100);
